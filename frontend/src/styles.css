@@ -246,3 +246,83 @@ body {
   padding: 10px 22px;
   cursor: pointer;
 }
+
+/* Reader: the bar at the top, the page, and the buttons at the bottom. */
+
+.reader {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-bottom: 24px;
+}
+
+.reader-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.reader-back {
+  flex: none;
+  font: inherit;
+  color: var(--ink);
+  background: none;
+  border: 1px solid #e6ddcd;
+  border-radius: 999px;
+  padding: 8px 14px;
+  cursor: pointer;
+}
+
+.reader-title {
+  flex: 1;
+  margin: 0;
+  font-size: 18px;
+  text-align: center;
+}
+
+.reader-count {
+  flex: none;
+  margin: 0;
+  font-size: 16px;
+  color: #6f6559;
+  white-space: nowrap;
+}
+
+/* The page itself: the picture and the sentence, which a swipe turns. */
+
+.reader-page {
+  touch-action: pan-y;
+}
+
+.reader-page .story-text {
+  margin-top: 18px;
+}
+
+.reader-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.reader-button {
+  font: inherit;
+  font-weight: 700;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid #e6ddcd;
+  border-radius: 999px;
+  padding: 10px 18px;
+  cursor: pointer;
+}
+
+.reader-button:disabled {
+  color: #a89e91;
+  background: #f6f1e7;
+  cursor: default;
+}
+
+.reader-play {
+  background: var(--highlight);
+  border-color: transparent;
+}
