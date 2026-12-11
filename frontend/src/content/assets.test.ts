@@ -7,7 +7,7 @@ test('resolves pictures that are on disk', () => {
 })
 
 test('returns null for a picture that is not on disk', () => {
-  expect(imageUrl('images/page-05.jpg')).toBeNull()
+  expect(imageUrl('images/not-a-page.jpg')).toBeNull()
 })
 
 test('resolves the graceful lady clips and nothing else', () => {
