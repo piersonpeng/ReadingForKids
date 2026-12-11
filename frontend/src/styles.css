@@ -1,0 +1,71 @@
+/* Foundations: the paper the story is printed on, the ink, the highlight. */
+
+:root {
+  --paper: #fffdf6;
+  --ink: #2f2a25;
+  --highlight: #ffe08a;
+  --column-width: 420px;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+/* The reading column: a phone-shaped page, centred on a wide screen. */
+
+.reading-column {
+  max-width: var(--column-width);
+  margin: 0 auto;
+  padding: 16px;
+}
+
+/* Story text: the sentence on the page, one tappable word at a time. */
+
+.story-text {
+  font-size: 22px;
+  line-height: 1.6;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.story-text button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  padding: 0 2px;
+  cursor: pointer;
+}
+
+.story-text button[aria-current="true"] {
+  background: var(--highlight);
+}
+
+.story-text button.extension {
+  text-decoration: underline dotted;
+  text-underline-offset: 5px;
+}
+
+/* Picture: the frame on the page, and the placeholder that stands in. */
+
+.picture {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 12px;
+}
+
+.picture-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f2ece2;
+  color: #8c8378;
+  font-size: 18px;
+  border: 2px dashed #ded4c4;
+}
