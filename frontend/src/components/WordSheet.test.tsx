@@ -22,7 +22,7 @@ test('speaks the word as it opens, and again on request', async () => {
   expect(audio.src).toBe('page-01.mp3')
   expect(audio.currentTime).toBe(1.2)
   await userEvent.click(screen.getByRole('button', { name: '再听一遍' }))
-  expect(audio.currentTime).toBe(1.2)
+  expect(audio.playCount).toBe(2)
 })
 
 test('tapping outside closes it', async () => {
