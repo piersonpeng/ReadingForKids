@@ -17,6 +17,7 @@ body {
 /* The reading column: a phone-shaped page, centred on a wide screen. */
 
 .reading-column {
+  box-sizing: border-box;
   max-width: var(--column-width);
   margin: 0 auto;
   padding: 16px;
@@ -53,6 +54,7 @@ body {
 /* Picture: the frame on the page, and the placeholder that stands in. */
 
 .picture {
+  box-sizing: border-box;
   display: block;
   width: 100%;
   aspect-ratio: 4 / 3;
@@ -68,4 +70,118 @@ body {
   color: #8c8378;
   font-size: 18px;
   border: 2px dashed #ded4c4;
+}
+
+/* Bookshelf: the header, the card to keep reading, and the shelf of covers. */
+
+.bookshelf {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+}
+
+.bookshelf-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.bookshelf-header h1 {
+  margin: 0;
+  font-size: 28px;
+}
+
+.bookshelf-count {
+  margin: 0;
+  font-size: 16px;
+  color: #6f6559;
+}
+
+/* Keep reading: the cover, where the child got to, and the button to go on. */
+
+.keep-reading {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px;
+  margin-bottom: 28px;
+  background: #fff6dd;
+  border: 2px solid var(--highlight);
+  border-radius: 16px;
+}
+
+.keep-reading .picture {
+  width: 96px;
+  flex: none;
+}
+
+.keep-reading-text {
+  flex: 1;
+}
+
+.keep-reading-title {
+  margin: 0 0 4px;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.keep-reading-page {
+  margin: 0;
+  font-size: 15px;
+  color: #6f6559;
+}
+
+.keep-reading-button {
+  font: inherit;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--highlight);
+  border: none;
+  border-radius: 999px;
+  padding: 10px 20px;
+  cursor: pointer;
+}
+
+/* One heading per volume, and the two columns of covers under it. */
+
+.volume h2 {
+  margin: 28px 0 12px;
+  font-size: 20px;
+}
+
+.shelf-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+}
+
+.cover {
+  display: block;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: #fff;
+  border: 1px solid #e6ddcd;
+  border-radius: 16px;
+  padding: 10px;
+  cursor: pointer;
+}
+
+.cover-title {
+  display: block;
+  margin-top: 8px;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.cover-badge {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 2px 10px;
+  background: #f2ece2;
+  color: #6f6559;
+  font-size: 13px;
+  border-radius: 999px;
 }
