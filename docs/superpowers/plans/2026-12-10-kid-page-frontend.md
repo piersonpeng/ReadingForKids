@@ -145,7 +145,7 @@ test('resolves pictures that are on disk', () => {
 })
 
 test('returns null for a picture that is not on disk', () => {
-  expect(imageUrl('images/page-05.jpg')).toBeNull()
+  expect(imageUrl('images/not-a-page.jpg')).toBeNull()
 })
 
 test('resolves the graceful lady clips and nothing else', () => {
@@ -167,7 +167,7 @@ Two eager globs, `import.meta.glob('../../../sample-content/images/*.jpg', { eag
 
 Run: `npx vitest run src/content/assets.test.ts` — PASS.
 Run: `npx tsc --noEmit` — no output.
-Run: `npx vite build` — succeeds; `dist/assets` holds four pictures and eight clips.
+Run: `npx vite build` — succeeds; `dist/assets` holds the sample pictures and all eight clips.
 
 - [ ] **Step 8: Check it in a browser**
 
@@ -259,10 +259,9 @@ test('is the sample story, not a fixture', () => {
   expect(VOICE).toBe('graceful-lady')
 })
 
-test('has eight pages, four of them with pictures', () => {
+test('has eight pages and the first one has a picture', () => {
   expect(realStory.pages).toHaveLength(8)
-  expect(realStory.pages.map((page) => page.imageUrl !== null))
-    .toEqual([true, true, true, true, false, false, false, false])
+  expect(realStory.pages[0].imageUrl).toEqual(expect.any(String))
 })
 
 test('the cover is the first page picture', () => {
@@ -1689,7 +1688,7 @@ Run `npm run dev` and open the printed URL. Check each of these, and fix anythin
 
 - The shelf shows two volumes, seven stories, `已读 0 本`, and no keep-reading card. Fixtures carry `示例`.
 - The real story opens on page 1. Its picture is there; the sentence below reads in large type.
-- Play: the word being read lights up. Pause works. Pages 5 to 8 show the placeholder.
+- Play: the word being read lights up. Pause works. A page with no picture shows the placeholder.
 - Tapping `toothbrush` speaks it and opens the sheet with its sound, meaning and bridge line. Tapping outside closes it.
 - Swiping left and right turns pages; swiping right on page 1 does nothing.
 - After the last page the finish screen shows the two new words with speakers, and `已读 1 本`.
