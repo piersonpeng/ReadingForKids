@@ -1,0 +1,106 @@
+{
+  "course": {
+    "publisher": "人教版",
+    "grade_level": "三年级",
+    "term": "上册",
+    "sequence": 5,
+    "title": "人教版 三年级 上册"
+  },
+  "unit": {
+    "title": "Unit 1",
+    "position": 1
+  },
+  "story": {
+    "title": "Brush Your Teeth",
+    "theme": "daily routine"
+  },
+  "characters": {
+    "tom": "Tom, an 8-year-old boy with short black hair, wearing a yellow T-shirt and blue shorts",
+    "mom": "Tom's mother, a woman with black hair in a ponytail, wearing a green top"
+  },
+  "style": "flat children's picture-book illustration, soft pastel colours, simple shapes, thick friendly outlines",
+  "safety": "Child-safe content only: no violence, no fear, no romance or sexual content, no death, no weapons, no adult themes, no real people, no brands, no scary creatures, no profanity.",
+  "no_text": "The image must contain no text, no letters, no words and no numbers anywhere.",
+  "words": [
+    { "word": "tom", "phonetic": "/tɒm/", "meaning_zh": "汤姆", "kind": "name" },
+    { "word": "mom", "phonetic": "/mɒm/", "meaning_zh": "妈妈", "kind": "name" },
+    { "word": "has", "phonetic": "/hæz/", "meaning_zh": "有", "kind": "glue" },
+    { "word": "a", "phonetic": "/ə/", "meaning_zh": "一个", "kind": "glue" },
+    { "word": "the", "phonetic": "/ðə/", "meaning_zh": "这；那", "kind": "glue" },
+    { "word": "is", "phonetic": "/ɪz/", "meaning_zh": "是", "kind": "glue" },
+    { "word": "it", "phonetic": "/ɪt/", "meaning_zh": "它", "kind": "glue" },
+    { "word": "he", "phonetic": "/hiː/", "meaning_zh": "他", "kind": "glue" },
+    { "word": "his", "phonetic": "/hɪz/", "meaning_zh": "他的", "kind": "glue" },
+    { "word": "every", "phonetic": "/ˈevri/", "meaning_zh": "每一个", "kind": "glue" },
+    { "word": "for", "phonetic": "/fɔː(r)/", "meaning_zh": "给；为了", "kind": "glue" },
+    { "word": "one", "phonetic": "/wʌn/", "meaning_zh": "一个", "kind": "glue" },
+    { "word": "good", "phonetic": "/ɡʊd/", "meaning_zh": "好的", "kind": "glue" },
+    { "word": "blue", "phonetic": "/bluː/", "meaning_zh": "蓝色的", "kind": "studied" },
+    { "word": "red", "phonetic": "/red/", "meaning_zh": "红色的", "kind": "studied" },
+    { "word": "white", "phonetic": "/waɪt/", "meaning_zh": "白色的", "kind": "studied" },
+    { "word": "old", "phonetic": "/əʊld/", "meaning_zh": "旧的", "kind": "studied" },
+    { "word": "new", "phonetic": "/njuː/", "meaning_zh": "新的", "kind": "studied" },
+    { "word": "night", "phonetic": "/naɪt/", "meaning_zh": "夜晚", "kind": "studied" },
+    { "word": "teeth", "phonetic": "/tiːθ/", "meaning_zh": "牙齿", "kind": "studied" },
+    { "word": "brushes", "phonetic": "/ˈbrʌʃɪz/", "meaning_zh": "刷", "kind": "studied" },
+    { "word": "uses", "phonetic": "/ˈjuːzɪz/", "meaning_zh": "用", "kind": "studied" },
+    { "word": "wants", "phonetic": "/wɒnts/", "meaning_zh": "想要", "kind": "studied" },
+    { "word": "buys", "phonetic": "/baɪz/", "meaning_zh": "买", "kind": "studied" },
+    {
+      "word": "toothbrush",
+      "phonetic": "/ˈtuːθbrʌʃ/",
+      "meaning_zh": "牙刷",
+      "kind": "extension",
+      "hint_zh": "你认识 brush 和 teeth。toothbrush 是刷牙齿用的刷子。"
+    },
+    {
+      "word": "toothpaste",
+      "phonetic": "/ˈtuːθpeɪst/",
+      "meaning_zh": "牙膏",
+      "kind": "extension",
+      "hint_zh": "你认识 brush 和 teeth。toothpaste 是刷它们用的。"
+    }
+  ],
+  "pages": [
+    {
+      "page_number": 1,
+      "text": "Tom has a blue toothbrush.",
+      "moment": "Tom stands in a bathroom holding up a blue toothbrush in one hand and smiling."
+    },
+    {
+      "page_number": 2,
+      "text": "Every night, Tom brushes his teeth.",
+      "moment": "Tom stands at a white bathroom sink brushing his teeth with a blue toothbrush."
+    },
+    {
+      "page_number": 3,
+      "text": "The toothbrush is old. Tom wants a new one.",
+      "moment": "Tom looks down at an old blue toothbrush with bent bristles in his hand, with a puzzled face."
+    },
+    {
+      "page_number": 4,
+      "text": "Mom buys a red toothbrush.",
+      "moment": "Mom hands a red toothbrush to Tom in a shop."
+    },
+    {
+      "page_number": 5,
+      "text": "It is a new toothbrush for Tom.",
+      "moment": "Tom holds a new red toothbrush in both hands and smiles widely."
+    },
+    {
+      "page_number": 6,
+      "text": "Tom uses the red toothbrush.",
+      "moment": "Tom stands at a white bathroom sink brushing his teeth with a red toothbrush."
+    },
+    {
+      "page_number": 7,
+      "text": "He uses toothpaste every night.",
+      "moment": "Tom squeezes white toothpaste from a tube onto a red toothbrush."
+    },
+    {
+      "page_number": 8,
+      "text": "Good night, Tom.",
+      "moment": "Tom sleeps in bed under a blue blanket, with a red toothbrush standing in a cup on the nightstand."
+    }
+  ]
+}

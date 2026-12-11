@@ -1,0 +1,887 @@
+{
+  "course": {
+    "publisher": "人教版",
+    "grade_level": "三年级",
+    "term": "上册",
+    "sequence": 5,
+    "title": "人教版 三年级 上册"
+  },
+  "unit": {
+    "title": "Unit 1",
+    "position": 1
+  },
+  "story": {
+    "title": "Brush Your Teeth",
+    "theme": "daily routine"
+  },
+  "words": [
+    {
+      "word": "tom",
+      "phonetic": "/tɒm/",
+      "meaning_zh": "汤姆",
+      "kind": "name"
+    },
+    {
+      "word": "mom",
+      "phonetic": "/mɒm/",
+      "meaning_zh": "妈妈",
+      "kind": "name"
+    },
+    {
+      "word": "has",
+      "phonetic": "/hæz/",
+      "meaning_zh": "有",
+      "kind": "glue"
+    },
+    {
+      "word": "a",
+      "phonetic": "/ə/",
+      "meaning_zh": "一个",
+      "kind": "glue"
+    },
+    {
+      "word": "the",
+      "phonetic": "/ðə/",
+      "meaning_zh": "这；那",
+      "kind": "glue"
+    },
+    {
+      "word": "is",
+      "phonetic": "/ɪz/",
+      "meaning_zh": "是",
+      "kind": "glue"
+    },
+    {
+      "word": "it",
+      "phonetic": "/ɪt/",
+      "meaning_zh": "它",
+      "kind": "glue"
+    },
+    {
+      "word": "he",
+      "phonetic": "/hiː/",
+      "meaning_zh": "他",
+      "kind": "glue"
+    },
+    {
+      "word": "his",
+      "phonetic": "/hɪz/",
+      "meaning_zh": "他的",
+      "kind": "glue"
+    },
+    {
+      "word": "every",
+      "phonetic": "/ˈevri/",
+      "meaning_zh": "每一个",
+      "kind": "glue"
+    },
+    {
+      "word": "for",
+      "phonetic": "/fɔː(r)/",
+      "meaning_zh": "给；为了",
+      "kind": "glue"
+    },
+    {
+      "word": "one",
+      "phonetic": "/wʌn/",
+      "meaning_zh": "一个",
+      "kind": "glue"
+    },
+    {
+      "word": "good",
+      "phonetic": "/ɡʊd/",
+      "meaning_zh": "好的",
+      "kind": "glue"
+    },
+    {
+      "word": "blue",
+      "phonetic": "/bluː/",
+      "meaning_zh": "蓝色的",
+      "kind": "studied"
+    },
+    {
+      "word": "red",
+      "phonetic": "/red/",
+      "meaning_zh": "红色的",
+      "kind": "studied"
+    },
+    {
+      "word": "white",
+      "phonetic": "/waɪt/",
+      "meaning_zh": "白色的",
+      "kind": "studied"
+    },
+    {
+      "word": "old",
+      "phonetic": "/əʊld/",
+      "meaning_zh": "旧的",
+      "kind": "studied"
+    },
+    {
+      "word": "new",
+      "phonetic": "/njuː/",
+      "meaning_zh": "新的",
+      "kind": "studied"
+    },
+    {
+      "word": "night",
+      "phonetic": "/naɪt/",
+      "meaning_zh": "夜晚",
+      "kind": "studied"
+    },
+    {
+      "word": "teeth",
+      "phonetic": "/tiːθ/",
+      "meaning_zh": "牙齿",
+      "kind": "studied"
+    },
+    {
+      "word": "brushes",
+      "phonetic": "/ˈbrʌʃɪz/",
+      "meaning_zh": "刷",
+      "kind": "studied"
+    },
+    {
+      "word": "uses",
+      "phonetic": "/ˈjuːzɪz/",
+      "meaning_zh": "用",
+      "kind": "studied"
+    },
+    {
+      "word": "wants",
+      "phonetic": "/wɒnts/",
+      "meaning_zh": "想要",
+      "kind": "studied"
+    },
+    {
+      "word": "buys",
+      "phonetic": "/baɪz/",
+      "meaning_zh": "买",
+      "kind": "studied"
+    },
+    {
+      "word": "toothbrush",
+      "phonetic": "/ˈtuːθbrʌʃ/",
+      "meaning_zh": "牙刷",
+      "kind": "extension",
+      "hint_zh": "你认识 brush 和 teeth。toothbrush 是刷牙齿用的刷子。"
+    },
+    {
+      "word": "toothpaste",
+      "phonetic": "/ˈtuːθpeɪst/",
+      "meaning_zh": "牙膏",
+      "kind": "extension",
+      "hint_zh": "你认识 brush 和 teeth。toothpaste 是刷它们用的。"
+    }
+  ],
+  "pages": [
+    {
+      "page_number": 1,
+      "text": "Tom has a blue toothbrush.",
+      "image": "images/page-01.jpg",
+      "audio": {
+        "graceful-lady": {
+          "file": "audio/graceful-lady/page-01.mp3",
+          "duration": 2.501,
+          "timing": "derived-by-word-length",
+          "words": [
+            {
+              "text": "Tom",
+              "start": 0.0,
+              "end": 0.306,
+              "extension": false
+            },
+            {
+              "text": "has",
+              "start": 0.306,
+              "end": 0.612,
+              "extension": false
+            },
+            {
+              "text": "a",
+              "start": 0.612,
+              "end": 0.817,
+              "extension": false
+            },
+            {
+              "text": "blue",
+              "start": 0.817,
+              "end": 1.225,
+              "extension": false
+            },
+            {
+              "text": "toothbrush",
+              "start": 1.225,
+              "end": 2.245,
+              "extension": true
+            }
+          ]
+        },
+        "gentle-voiced-man": {
+          "file": "audio/gentle-voiced-man/page-01.mp3",
+          "duration": 2.071,
+          "timing": "derived-by-word-length",
+          "words": [
+            {
+              "text": "Tom",
+              "start": 0.0,
+              "end": 0.254,
+              "extension": false
+            },
+            {
+              "text": "has",
+              "start": 0.254,
+              "end": 0.507,
+              "extension": false
+            },
+            {
+              "text": "a",
+              "start": 0.507,
+              "end": 0.676,
+              "extension": false
+            },
+            {
+              "text": "blue",
+              "start": 0.676,
+              "end": 1.014,
+              "extension": false
+            },
+            {
+              "text": "toothbrush",
+              "start": 1.014,
+              "end": 1.86,
+              "extension": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "page_number": 2,
+      "text": "Every night, Tom brushes his teeth.",
+      "image": "images/page-02.jpg",
+      "audio": {
+        "graceful-lady": {
+          "file": "audio/graceful-lady/page-02.mp3",
+          "duration": 3.162,
+          "timing": "derived-by-word-length",
+          "words": [
+            {
+              "text": "Every",
+              "start": 0.0,
+              "end": 0.494,
+              "extension": false
+            },
+            {
+              "text": "night",
+              "start": 0.494,
+              "end": 0.988,
+              "extension": false
+            },
+            {
+              "text": "Tom",
+              "start": 1.136,
+              "end": 1.433,
+              "extension": false
+            },
+            {
+              "text": "brushes",
+              "start": 1.433,
+              "end": 2.125,
+              "extension": false
+            },
+            {
+              "text": "his",
+              "start": 2.125,
+              "end": 2.421,
+              "extension": false
+            },
+            {
+              "text": "teeth",
+              "start": 2.421,
+              "end": 2.915,
+              "extension": false
+            }
+          ]
+        },
+        "gentle-voiced-man": {
+          "file": "audio/gentle-voiced-man/page-02.mp3",
+          "duration": 3.638,
+          "timing": "derived-by-word-length",
+          "words": [
+            {
+              "text": "Every",
+              "start": 0.0,
+              "end": 0.569,
+              "extension": false
+            },
+            {
+              "text": "night",
+              "start": 0.569,
+              "end": 1.137,
+              "extension": false
+            },
+            {
+              "text": "Tom",
+              "start": 1.308,
+              "end": 1.649,
+              "extension": false
+            },
+            {
+              "text": "brushes",
+              "start": 1.649,
+              "end": 2.445,
+              "extension": false
+            },
+            {
+              "text": "his",
+              "start": 2.445,
+              "end": 2.786,
+              "extension": false
+            },
+            {
+              "text": "teeth",
+              "start": 2.786,
+              "end": 3.354,
+              "extension": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "page_number": 3,
+      "text": "The toothbrush is old. Tom wants a new one.",
+      "image": "images/page-03.jpg",
+      "audio": {
+        "graceful-lady": {
+          "file": "audio/graceful-lady/page-03.mp3",
+          "duration": 4.916,
+          "timing": "derived-by-word-length",
+          "words": [
+            {
+              "text": "The",
+              "start": 0.0,
+              "end": 0.378,
+              "extension": false
+            },
+            {
+              "text": "toothbrush",
+              "start": 0.378,
+              "end": 1.639,
+              "extension": true
+            },
+            {
+              "text": "is",
+              "start": 1.639,
+              "end": 1.891,
+              "extension": false
+            },
+            {
+              "text": "old",
+              "start": 1.891,
+              "end": 2.269,
+              "extension": false
+            },
+            {
+              "text": "Tom",
+              "start": 2.584,
+              "end": 2.962,
+              "extension": false
+            },
+            {
+              "text": "wants",
+              "start": 2.962,
+              "end": 3.592,
+              "extension": false
+            },
+            {
+              "text": "a",
+              "start": 3.592,
+              "end": 3.844,
+              "extension": false
+            },
+            {
+              "text": "new",
+              "start": 3.844,
+              "end": 4.222,
+              "extension": false
+            },
+            {
+              "text": "one",
+              "start": 4.222,
+              "end": 4.6,
+              "extension": false
+            }
+          ]
+        },
+        "gentle-voiced-man": {
+          "file": "audio/gentle-voiced-man/page-03.mp3",
+          "duration": 3.824,
+          "timing": "derived-by-word-length",
+          "words": [
+            {
+              "text": "The",
+              "start": 0.0,
+              "end": 0.294,
+              "extension": false
+            },
+            {
+              "text": "toothbrush",
+              "start": 0.294,
+              "end": 1.275,
+              "extension": true
+            },
+            {
+              "text": "is",
+              "start": 1.275,
+              "end": 1.471,
+              "extension": false
+            },
+            {
+              "text": "old",
+              "start": 1.471,
+              "end": 1.765,
+              "extension": false
+            },
+            {
+              "text": "Tom",
+              "start": 2.01,
+              "end": 2.304,
+              "extension": false
+            },
+            {
+              "text": "wants",
+              "start": 2.304,
+              "end": 2.795,
+              "extension": false
+            },
+            {
+              "text": "a",
+              "start": 2.795,
+              "end": 2.991,
+              "extension": false
+            },
+            {
+              "text": "new",
+              "start": 2.991,
+              "end": 3.285,
+              "extension": false
+            },
+            {
+              "text": "one",
+              "start": 3.285,
+              "end": 3.579,
+              "extension": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "page_number": 4,
+      "text": "Mom buys a red toothbrush.",
+      "image": "images/page-04.jpg",
+      "audio": {
+        "graceful-lady": {
+          "file": "audio/graceful-lady/page-04.mp3",
+          "duration": 3.07,
+          "timing": "derived-by-word-length",
+          "words": [
+            {
+              "text": "Mom",
+              "start": 0.0,
+              "end": 0.376,
+              "extension": false
+            },
+            {
+              "text": "buys",
+              "start": 0.376,
+              "end": 0.877,
+              "extension": false
+            },
+            {
+              "text": "a",
+              "start": 0.877,
+              "end": 1.128,
+              "extension": false
+            },
+            {
+              "text": "red",
+              "start": 1.128,
+              "end": 1.503,
+              "extension": false
+            },
+            {
+              "text": "toothbrush",
+              "start": 1.503,
+              "end": 2.756,
+              "extension": true
+            }
+          ]
+        },
+        "gentle-voiced-man": {
+          "file": "audio/gentle-voiced-man/page-04.mp3",
+          "duration": 2.315,
+          "timing": "derived-by-word-length",
+          "words": [
+            {
+              "text": "Mom",
+              "start": 0.0,
+              "end": 0.283,
+              "extension": false
+            },
+            {
+              "text": "buys",
+              "start": 0.283,
+              "end": 0.661,
+              "extension": false
+            },
+            {
+              "text": "a",
+              "start": 0.661,
+              "end": 0.85,
+              "extension": false
+            },
+            {
+              "text": "red",
+              "start": 0.85,
+              "end": 1.134,
+              "extension": false
+            },
+            {
+              "text": "toothbrush",
+              "start": 1.134,
+              "end": 2.079,
+              "extension": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "page_number": 5,
+      "text": "It is a new toothbrush for Tom.",
+      "image": "images/page-05.jpg",
+      "audio": {
+        "graceful-lady": {
+          "file": "audio/graceful-lady/page-05.mp3",
+          "duration": 2.791,
+          "timing": "derived-by-word-length",
+          "words": [
+            {
+              "text": "It",
+              "start": 0.0,
+              "end": 0.203,
+              "extension": false
+            },
+            {
+              "text": "is",
+              "start": 0.203,
+              "end": 0.406,
+              "extension": false
+            },
+            {
+              "text": "a",
+              "start": 0.406,
+              "end": 0.609,
+              "extension": false
+            },
+            {
+              "text": "new",
+              "start": 0.609,
+              "end": 0.913,
+              "extension": false
+            },
+            {
+              "text": "toothbrush",
+              "start": 0.913,
+              "end": 1.928,
+              "extension": true
+            },
+            {
+              "text": "for",
+              "start": 1.928,
+              "end": 2.233,
+              "extension": false
+            },
+            {
+              "text": "Tom",
+              "start": 2.233,
+              "end": 2.537,
+              "extension": false
+            }
+          ]
+        },
+        "gentle-voiced-man": {
+          "file": "audio/gentle-voiced-man/page-05.mp3",
+          "duration": 2.791,
+          "timing": "derived-by-word-length",
+          "words": [
+            {
+              "text": "It",
+              "start": 0.0,
+              "end": 0.203,
+              "extension": false
+            },
+            {
+              "text": "is",
+              "start": 0.203,
+              "end": 0.406,
+              "extension": false
+            },
+            {
+              "text": "a",
+              "start": 0.406,
+              "end": 0.609,
+              "extension": false
+            },
+            {
+              "text": "new",
+              "start": 0.609,
+              "end": 0.913,
+              "extension": false
+            },
+            {
+              "text": "toothbrush",
+              "start": 0.913,
+              "end": 1.928,
+              "extension": true
+            },
+            {
+              "text": "for",
+              "start": 1.928,
+              "end": 2.233,
+              "extension": false
+            },
+            {
+              "text": "Tom",
+              "start": 2.233,
+              "end": 2.537,
+              "extension": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "page_number": 6,
+      "text": "Tom uses the red toothbrush.",
+      "image": "images/page-06.jpg",
+      "audio": {
+        "graceful-lady": {
+          "file": "audio/graceful-lady/page-06.mp3",
+          "duration": 2.594,
+          "timing": "derived-by-word-length",
+          "words": [
+            {
+              "text": "Tom",
+              "start": 0.0,
+              "end": 0.305,
+              "extension": false
+            },
+            {
+              "text": "uses",
+              "start": 0.305,
+              "end": 0.712,
+              "extension": false
+            },
+            {
+              "text": "the",
+              "start": 0.712,
+              "end": 1.017,
+              "extension": false
+            },
+            {
+              "text": "red",
+              "start": 1.017,
+              "end": 1.322,
+              "extension": false
+            },
+            {
+              "text": "toothbrush",
+              "start": 1.322,
+              "end": 2.339,
+              "extension": true
+            }
+          ]
+        },
+        "gentle-voiced-man": {
+          "file": "audio/gentle-voiced-man/page-06.mp3",
+          "duration": 2.361,
+          "timing": "derived-by-word-length",
+          "words": [
+            {
+              "text": "Tom",
+              "start": 0.0,
+              "end": 0.278,
+              "extension": false
+            },
+            {
+              "text": "uses",
+              "start": 0.278,
+              "end": 0.648,
+              "extension": false
+            },
+            {
+              "text": "the",
+              "start": 0.648,
+              "end": 0.926,
+              "extension": false
+            },
+            {
+              "text": "red",
+              "start": 0.926,
+              "end": 1.204,
+              "extension": false
+            },
+            {
+              "text": "toothbrush",
+              "start": 1.204,
+              "end": 2.13,
+              "extension": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "page_number": 7,
+      "text": "He uses toothpaste every night.",
+      "image": "images/page-07.jpg",
+      "audio": {
+        "graceful-lady": {
+          "file": "audio/graceful-lady/page-07.mp3",
+          "duration": 3.07,
+          "timing": "derived-by-word-length",
+          "words": [
+            {
+              "text": "He",
+              "start": 0.0,
+              "end": 0.215,
+              "extension": false
+            },
+            {
+              "text": "uses",
+              "start": 0.215,
+              "end": 0.646,
+              "extension": false
+            },
+            {
+              "text": "toothpaste",
+              "start": 0.646,
+              "end": 1.723,
+              "extension": true
+            },
+            {
+              "text": "every",
+              "start": 1.723,
+              "end": 2.262,
+              "extension": false
+            },
+            {
+              "text": "night",
+              "start": 2.262,
+              "end": 2.8,
+              "extension": false
+            }
+          ]
+        },
+        "gentle-voiced-man": {
+          "file": "audio/gentle-voiced-man/page-07.mp3",
+          "duration": 2.361,
+          "timing": "derived-by-word-length",
+          "words": [
+            {
+              "text": "He",
+              "start": 0.0,
+              "end": 0.166,
+              "extension": false
+            },
+            {
+              "text": "uses",
+              "start": 0.166,
+              "end": 0.497,
+              "extension": false
+            },
+            {
+              "text": "toothpaste",
+              "start": 0.497,
+              "end": 1.326,
+              "extension": true
+            },
+            {
+              "text": "every",
+              "start": 1.326,
+              "end": 1.74,
+              "extension": false
+            },
+            {
+              "text": "night",
+              "start": 1.74,
+              "end": 2.154,
+              "extension": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "page_number": 8,
+      "text": "Good night, Tom.",
+      "image": "images/page-08.jpg",
+      "audio": {
+        "graceful-lady": {
+          "file": "audio/graceful-lady/page-08.mp3",
+          "duration": 1.316,
+          "timing": "derived-by-word-length",
+          "words": [
+            {
+              "text": "Good",
+              "start": 0.0,
+              "end": 0.329,
+              "extension": false
+            },
+            {
+              "text": "night",
+              "start": 0.329,
+              "end": 0.74,
+              "extension": false
+            },
+            {
+              "text": "Tom",
+              "start": 0.864,
+              "end": 1.111,
+              "extension": false
+            }
+          ]
+        },
+        "gentle-voiced-man": {
+          "file": "audio/gentle-voiced-man/page-08.mp3",
+          "duration": 1.084,
+          "timing": "derived-by-word-length",
+          "words": [
+            {
+              "text": "Good",
+              "start": 0.0,
+              "end": 0.271,
+              "extension": false
+            },
+            {
+              "text": "night",
+              "start": 0.271,
+              "end": 0.61,
+              "extension": false
+            },
+            {
+              "text": "Tom",
+              "start": 0.712,
+              "end": 0.915,
+              "extension": false
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
