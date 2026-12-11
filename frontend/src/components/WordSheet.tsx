@@ -1,0 +1,62 @@
+/**
+ * The sheet that comes up when a child taps a word.
+ *
+ * It shows the word, how to say it, what it means, and — for a word the
+ * story has already taught — the bridge line that ties the new word to what
+ * the child knows. The word is spoken the moment the sheet opens, and the
+ * speaker says it again whenever the child asks.
+ *
+ * The audio element is the one the screen already owns; the sheet never
+ * makes a second one. Stopping the sound when the sheet goes away is the
+ * player's job.
+ */
+
+import { useEffect } from 'react'
+import type { AudioLike } from '../audio/audioLike'
+import { type Clip, usePlayer } from '../audio/usePlayer'
+import type { WordEntry } from '../types'
+
+export interface WordSheetProps {
+  /** The word, as it is written on the page. */
+  word: string
+  /** What the story knows about the word; null when it knows nothing. */
+  entry: WordEntry | null
+  /** Where the word is spoken; null when there is no audio. */
+  clip: Clip | null
+  onClose(): void
+  /** The audio element of the screen the sheet belongs to. */
+  audio?: AudioLike
+}
+
+export function WordSheet({ word, entry, clip, onClose, audio }: WordSheetProps) {
+  const player = usePlayer(audio)
+  const { play } = player
+
+  // The player is a new object every time it changes, so the effect is keyed
+  // on the clip itself rather than on the player.
+  const url = clip?.url
+  const from = clip?.from
+  const to = clip?.to
+
+  useEffect(() => {
+    if (url === undefined) return
+    play({ url, from, to })
+  }, [url, from, to, play])
+
+  return (
+    <div className="word-sheet-layer">
+      <div className="sheet-backdrop" data-testid="sheet-backdrop" onClick={onClose} />
+      <div className="word-sheet" role="dialog" aria-label={word}>
+        <p className="word-sheet-word">{word}</p>
+        {entry && <p className="word-sheet-phonetic">{entry.phonetic}</p>}
+        {entry && <p className="word-sheet-meaning">{entry.meaningZh}</p>}
+        {entry?.hintZh && <p className="word-sheet-hint">{entry.hintZh}</p>}
+        {clip && (
+          <button type="button" className="word-sheet-again" onClick={() => play(clip)}>
+            再听一遍
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
