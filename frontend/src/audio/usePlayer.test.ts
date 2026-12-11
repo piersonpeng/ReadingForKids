@@ -1,3 +1,4 @@
+import { StrictMode } from 'react'
 import { renderHook, waitFor } from '@testing-library/react'
 import { expect, test } from 'vitest'
 import { createFakeAudio } from '../test/fakeAudio'
@@ -79,4 +80,92 @@ test('unmounting pauses the element', () => {
   result.current.play({ url: 'page-1.mp3' })
   unmount()
   expect(audio.paused).toBe(true)
+})
+
+test('playing the same clip again does not load it again', () => {
+  // A real element reads its `src` back as a resolved url, so the only way to
+  // know a clip is already loaded is to remember what was asked for.
+  const audio = createFakeAudio({ resolveSrc: true })
+  const { result } = renderHook(() => usePlayer(audio))
+  result.current.play({ url: 'page-1.mp3' })
+  result.current.play({ url: 'page-1.mp3' })
+  expect(audio.srcAssignments).toBe(1)
+})
+
+test('the same url played as a span seeks without loading again', () => {
+  const audio = createFakeAudio({ resolveSrc: true })
+  const { result } = renderHook(() => usePlayer(audio))
+  result.current.play({ url: 'page-1.mp3' })
+  result.current.play({ url: 'page-1.mp3', from: 4.5 })
+  expect(audio.srcAssignments).toBe(1)
+  expect(audio.currentTime).toBe(4.5)
+})
+
+test('playing a different clip loads it', () => {
+  const audio = createFakeAudio({ resolveSrc: true })
+  const { result } = renderHook(() => usePlayer(audio))
+  result.current.play({ url: 'page-1.mp3' })
+  result.current.play({ url: 'page-2.mp3' })
+  expect(audio.srcAssignments).toBe(2)
+  expect(audio.src).toBe('http://localhost/page-2.mp3')
+})
+
+test('a StrictMode remount leaves one listener and no playback of its own', () => {
+  const audio = createFakeAudio()
+  audio.paused = false // the element was already going when the screen mounted
+  const { result, unmount } = renderHook(() => usePlayer(audio), { wrapper: StrictMode })
+
+  expect(audio.listenerCount).toBe(1)
+  expect(audio.playCount).toBe(0)
+  expect(result.current.playing).toBe(false)
+  expect(audio.paused).toBe(true) // the first cleanup paused the element
+
+  // The listener that survived the remount is the live one.
+  result.current.play({ url: 'page-1.mp3' })
+  expect(result.current.playing).toBe(true)
+  audio.finish()
+  expect(result.current.playing).toBe(false)
+
+  unmount()
+  expect(audio.listenerCount).toBe(0)
+})
+
+test('the player hands out plain values rather than getters', () => {
+  const audio = createFakeAudio()
+  const { result } = renderHook(() => usePlayer(audio))
+  const player = result.current
+
+  const playing = Object.getOwnPropertyDescriptor(player, 'playing')
+  expect(playing?.get).toBeUndefined()
+  expect(playing?.value).toBe(false)
+
+  player.play({ url: 'page-1.mp3' })
+  expect(player.playing).toBe(true)
+  expect(Object.getOwnPropertyDescriptor(player, 'playing')?.value).toBe(true)
+
+  // The player handed out after the change is plain too.
+  expect(Object.getOwnPropertyDescriptor(result.current, 'playing')?.get).toBeUndefined()
+})
+
+test('a screen redraws when the player changes', async () => {
+  const audio = createFakeAudio()
+  const seen: boolean[] = []
+  const { result } = renderHook(() => {
+    const player = usePlayer(audio)
+    seen.push(player.playing)
+    return player
+  })
+
+  result.current.play({ url: 'page-1.mp3' })
+  await waitFor(() => expect(seen).toContain(true))
+})
+
+test('the player is rebuilt when a value changes', async () => {
+  const audio = createFakeAudio()
+  const { result } = renderHook(() => usePlayer(audio))
+  const first = result.current
+
+  result.current.play({ url: 'page-1.mp3' })
+  await waitFor(() => expect(result.current).not.toBe(first))
+  expect(result.current.playing).toBe(true)
 })

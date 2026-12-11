@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { createAudio, type AudioLike } from './audioLike'
 
 /** A piece of audio: a whole clip, or a span inside one. */
@@ -32,8 +32,10 @@ const AT_REST: PlayerState = { playing: false, clipIndex: 0, currentTime: 0 }
  * One hook, one audio element, every kind of playback the app needs: a whole
  * page, a single word's span, or the whole story page after page.
  *
- * The state is read live rather than taken from a render, so a screen that
- * starts a clip and looks at the player in the same breath sees the truth.
+ * The player is a plain object of plain values. It is kept in step with the
+ * truth (which lives in a ref, because the element reports things from
+ * outside React), and a fresh one is handed out whenever the player changes,
+ * so a consumer that depends on the player as a whole redraws with it.
  */
 export function usePlayer(audio?: AudioLike): Player {
   const elementRef = useRef<AudioLike | null>(null)
@@ -47,19 +49,40 @@ export function usePlayer(audio?: AudioLike): Player {
   const clipRef = useRef<Clip | null>(null)
   /** What the element is meant to be doing, whatever the screen has redrawn. */
   const playingRef = useRef(false)
-  /** Counts the play attempts, so a late refusal cannot undo a newer clip. */
+  /** Counts the play attempts, so a late refusal cannot undo a newer one. */
   const attemptRef = useRef(0)
   /** The frame that will look at the playhead next. */
   const frameRef = useRef<number | null>(null)
+  /** The url the hook last asked the element for. */
+  const srcRef = useRef<string | null>(null)
 
-  /** What the player is doing right now. The truth lives here. */
-  const live = useRef<PlayerState>(AT_REST)
-  /** Only used to ask the screen to redraw when the player changes. */
-  const [, redraw] = useState(0)
+  /** The truth about the player. It lives outside React, because the element
+   *  tells us things from outside React too. */
+  const stateRef = useRef<PlayerState>(AT_REST)
+  /** The player object the screen is holding right now. */
+  const viewRef = useRef<Player | null>(null)
+  /** Which version of the truth that object was built for. */
+  const versionRef = useRef(0)
+  /** Counts the changes. It only asks the screen to redraw. */
+  const [version, setVersion] = useState(0)
 
+  /**
+   * Publish a change. The object the screen is holding is kept in step with
+   * the truth, so a screen that looks at the player in the same breath as the
+   * call that changed it sees the truth, and the screen is asked to redraw.
+   */
   const change = useCallback((next: Partial<PlayerState>) => {
-    live.current = { ...live.current, ...next }
-    redraw((count) => count + 1)
+    const state = { ...stateRef.current, ...next }
+    stateRef.current = state
+
+    const view = viewRef.current
+    if (view) {
+      view.playing = state.playing
+      view.clipIndex = state.clipIndex
+      view.currentTime = state.currentTime
+    }
+
+    setVersion((count) => count + 1)
   }, [])
 
   /**
@@ -96,7 +119,7 @@ export function usePlayer(audio?: AudioLike): Player {
       return
     }
 
-    if (live.current.currentTime !== time) change({ currentTime: time })
+    if (stateRef.current.currentTime !== time) change({ currentTime: time })
     frameRef.current = requestAnimationFrame(follow)
   }, [change])
 
@@ -110,7 +133,16 @@ export function usePlayer(audio?: AudioLike): Player {
       const audio = element()
       const from = clip.from ?? 0
 
-      if (audio.src !== clip.url) audio.src = clip.url
+      // A real element reports its `src` back resolved against the document,
+      // so it never reads back as the string that was assigned to it. The
+      // only way to know it already has this clip is to remember what we last
+      // asked for. Assigning `src` again would reload the media from the
+      // start.
+      if (srcRef.current !== clip.url) {
+        audio.src = clip.url
+        srcRef.current = clip.url
+      }
+
       audio.currentTime = from
       clipRef.current = clip
       playingRef.current = true
@@ -195,21 +227,26 @@ export function usePlayer(audio?: AudioLike): Player {
     }
   }, [change, element, handleEnded, stopFrames])
 
-  return useMemo<Player>(
-    () => ({
-      get playing() {
-        return live.current.playing
-      },
-      get clipIndex() {
-        return live.current.clipIndex
-      },
-      get currentTime() {
-        return live.current.currentTime
-      },
+  /**
+   * The player the screen gets: plain values, no getters. It is the object
+   * the screen is already holding while nothing has changed, and a new one
+   * whenever the player changed, so `useEffect(..., [player])` redraws with
+   * it.
+   */
+  const state = stateRef.current
+  let view = viewRef.current
+  if (!view || versionRef.current !== version) {
+    view = {
+      playing: state.playing,
+      clipIndex: state.clipIndex,
+      currentTime: state.currentTime,
       play,
       playAll,
       pause,
-    }),
-    [live, pause, play, playAll],
-  )
+    }
+    viewRef.current = view
+    versionRef.current = version
+  }
+
+  return view
 }
