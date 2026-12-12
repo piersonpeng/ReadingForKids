@@ -1214,6 +1214,7 @@ export interface ReaderProps {
 - Turning to another page stops playback. Previous on the first page does nothing. Next on the last page calls `onFinish()` and stays put.
 - Swiping turns the page too: a drag whose horizontal distance is more than 60px and greater than its vertical distance. Right-to-left goes forward, left-to-right goes back, with the same rules at the ends.
 - Tapping a word stops playback and opens the word sheet for it, with the clip of that word's span. The reader hands its audio element to the sheet, so the sheet speaks from the same clip. Closing the sheet returns to the page, and the play button starts the page again from the beginning.
+- The reader opens on the page it was given, clamped to the pages the story has: a starting index past the end opens the last page, and one below zero opens the first.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -1318,6 +1319,11 @@ test('the back button leaves the reader', async () => {
   render(<Reader story={realStory} initialPage={0} onPageChange={noop} onFinish={noop} onExit={onExit} audio={createFakeAudio()} />)
   await userEvent.click(screen.getByRole('button', { name: '返回书架' }))
   expect(onExit).toHaveBeenCalledOnce()
+})
+
+test('opens on the last page when the page it was given is past the end', () => {
+  render(<Reader story={realStory} initialPage={99} onPageChange={noop} onFinish={noop} onExit={noop} audio={createFakeAudio()} />)
+  expect(screen.getByText('8 / 8')).toBeInTheDocument()
 })
 ```
 
