@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { realStory } from '../content/realStory'
@@ -65,4 +65,27 @@ test('closing leaves the screen', async () => {
   render(<WholeStory story={realStory} onClose={onClose} audio={createFakeAudio()} />)
   await userEvent.click(screen.getByRole('button', { name: '关闭' }))
   expect(onClose).toHaveBeenCalledOnce()
+})
+
+test('the story stays stopped when the tapped word ends', async () => {
+  const audio = createFakeAudio()
+  render(<WholeStory story={realStory} onClose={() => {}} audio={audio} />)
+  await userEvent.click(screen.getByRole('button', { name: '播放全文' }))
+  await userEvent.click(within(screen.getByTestId('whole-page-6')).getByRole('button', { name: 'toothpaste' }))
+  expect(audio.src).toBe(realStory.pages[6].audioUrl)
+  await act(async () => {
+    audio.finish()
+  })
+  expect(audio.src).toBe(realStory.pages[6].audioUrl)
+  expect(screen.getByRole('button', { name: '播放全文' })).toBeInTheDocument()
+})
+
+test('playing again after a word starts from the first page', async () => {
+  const audio = createFakeAudio()
+  render(<WholeStory story={realStory} onClose={() => {}} audio={audio} />)
+  await userEvent.click(screen.getByRole('button', { name: '播放全文' }))
+  await userEvent.click(within(screen.getByTestId('whole-page-6')).getByRole('button', { name: 'toothpaste' }))
+  await userEvent.click(screen.getByTestId('sheet-backdrop'))
+  await userEvent.click(screen.getByRole('button', { name: '播放全文' }))
+  expect(audio.src).toBe(realStory.pages[0].audioUrl)
 })

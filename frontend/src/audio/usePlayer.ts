@@ -28,6 +28,25 @@ interface PlayerState {
 
 const AT_REST: PlayerState = { playing: false, clipIndex: 0, currentTime: 0 }
 
+/** What one audio element is holding, and who started it. */
+interface ElementRecord {
+  /** The url the element has loaded. */
+  url: string
+  /** The player that started the clip the element is holding; null when
+   *  that player is gone. */
+  owner: object | null
+}
+
+/**
+ * One record per audio element, not per hook.
+ *
+ * Two players can share one element — a screen and its word sheet — and the
+ * element holds one clip at a time. So the record of what the element has
+ * loaded belongs to the element, and so does the record of who started it:
+ * only that player moves on when the element ends.
+ */
+const elementRecords = new WeakMap<AudioLike, ElementRecord>()
+
 /**
  * One hook, one audio element, every kind of playback the app needs: a whole
  * page, a single word's span, or the whole story page after page.
@@ -53,8 +72,8 @@ export function usePlayer(audio?: AudioLike): Player {
   const attemptRef = useRef(0)
   /** The frame that will look at the playhead next. */
   const frameRef = useRef<number | null>(null)
-  /** The url the hook last asked the element for. */
-  const srcRef = useRef<string | null>(null)
+  /** This hook's own name, as the owner of the element's loaded clip. */
+  const ownerRef = useRef<object>({})
 
   /** The truth about the player. It lives outside React, because the element
    *  tells us things from outside React too. */
@@ -135,13 +154,20 @@ export function usePlayer(audio?: AudioLike): Player {
 
       // A real element reports its `src` back resolved against the document,
       // so it never reads back as the string that was assigned to it. The
-      // only way to know it already has this clip is to remember what we last
-      // asked for. Assigning `src` again would reload the media from the
-      // start.
-      if (srcRef.current !== clip.url) {
+      // only way to know it already has this clip is to remember what was
+      // last asked of this element — of the element, not of this hook, for
+      // another hook may share it. Assigning `src` again would reload the
+      // media from the start.
+      const record = elementRecords.get(audio)
+      if (!record || record.url !== clip.url) {
         audio.src = clip.url
-        srcRef.current = clip.url
       }
+
+      // Whoever asks for a clip owns the element from here on, even when the
+      // element already had it: the player that had it may have been a word
+      // sheet speaking a word, and this player must be the one that moves on
+      // when the element ends.
+      elementRecords.set(audio, { url: clip.url, owner: ownerRef.current })
 
       audio.currentTime = from
       clipRef.current = clip
@@ -200,6 +226,16 @@ export function usePlayer(audio?: AudioLike): Player {
 
   /** The element finished a clip: carry on with the next one, or stop. */
   const handleEnded = useCallback(() => {
+    const audio = elementRef.current
+    if (!audio) return
+
+    // Only the player that started the clip the element is holding moves on.
+    // Another player may have taken the element over — a word sheet speaking
+    // a word, say — and this player's queue must not be woken by an element
+    // that is not its own.
+    const record = elementRecords.get(audio)
+    if (!record || record.owner !== ownerRef.current) return
+
     const next = indexRef.current + 1
     const queue = queueRef.current
 
@@ -224,6 +260,14 @@ export function usePlayer(audio?: AudioLike): Player {
       stopFrames()
       audio.pause()
       change({ playing: false })
+
+      // This player is gone, so it cannot own the element any more. The clip
+      // the element holds stays loaded: another player asking for it must
+      // not make the media load again.
+      const record = elementRecords.get(audio)
+      if (record && record.owner === ownerRef.current) {
+        elementRecords.set(audio, { url: record.url, owner: null })
+      }
     }
   }, [change, element, handleEnded, stopFrames])
 

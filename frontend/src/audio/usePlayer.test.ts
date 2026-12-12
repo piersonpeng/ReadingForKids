@@ -169,3 +169,39 @@ test('the player is rebuilt when a value changes', async () => {
   await waitFor(() => expect(result.current).not.toBe(first))
   expect(result.current.playing).toBe(true)
 })
+
+test('a player asking for its own clip again loads it after another player took the element', () => {
+  // Two players, one element: what the element has loaded is the element's
+  // business, not one player's, so the first player must load its clip again
+  // once the second player has taken the element.
+  const audio = createFakeAudio({ resolveSrc: true })
+  const first = renderHook(() => usePlayer(audio))
+  const second = renderHook(() => usePlayer(audio))
+
+  first.result.current.play({ url: 'page-1.mp3' })
+  second.result.current.play({ url: 'page-2.mp3' })
+  expect(audio.src).toBe('http://localhost/page-2.mp3')
+
+  first.result.current.play({ url: 'page-1.mp3' })
+  expect(audio.src).toBe('http://localhost/page-1.mp3')
+  expect(audio.srcAssignments).toBe(3)
+})
+
+test('an ended from a clip another player started does not move this player on', async () => {
+  const audio = createFakeAudio()
+  const first = renderHook(() => usePlayer(audio))
+  const second = renderHook(() => usePlayer(audio))
+
+  first.result.current.playAll([{ url: 'page-1.mp3' }, { url: 'page-2.mp3' }])
+  second.result.current.play({ url: 'page-3.mp3' })
+  expect(audio.src).toBe('page-3.mp3')
+
+  audio.finish()
+  await waitFor(() => expect(second.result.current.playing).toBe(false))
+
+  // The first player's queue is its own: the clip the other player started
+  // ending does not carry it on to the next page.
+  expect(first.result.current.clipIndex).toBe(0)
+  expect(first.result.current.playing).toBe(true)
+  expect(audio.src).toBe('page-3.mp3')
+})
