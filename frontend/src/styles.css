@@ -449,3 +449,98 @@ body {
   background: var(--highlight);
   border-color: transparent;
 }
+
+/* Whole story: the header, every page stacked up, and the bar at the bottom. */
+
+.whole-story {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-bottom: 24px;
+}
+
+/* The header and the bar stay where they are while the pages scroll, so the
+   child can always stop the story and get back. */
+
+.whole-top {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--paper);
+}
+
+.whole-title {
+  flex: 1;
+  margin: 0;
+  font-size: 18px;
+  text-align: center;
+}
+
+.whole-close {
+  flex: none;
+  font: inherit;
+  color: var(--ink);
+  background: none;
+  border: 1px solid #e6ddcd;
+  border-radius: 999px;
+  padding: 8px 14px;
+  cursor: pointer;
+}
+
+/* The pages of the story, one under the other, the one being read picked out. */
+
+.whole-pages {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.whole-page {
+  box-sizing: border-box;
+  padding: 12px 14px;
+  background: #fff;
+  border: 1px solid #e6ddcd;
+  border-radius: 16px;
+}
+
+.whole-page[aria-current="true"] {
+  background: #fff6dd;
+  border-color: var(--highlight);
+}
+
+.whole-page .story-text {
+  margin: 0;
+  font-size: 20px;
+}
+
+/* Where the story is, and the button that reads it out loud. */
+
+.whole-bottom {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--paper);
+}
+
+.whole-count {
+  margin: 0;
+  font-size: 16px;
+  color: #6f6559;
+  white-space: nowrap;
+}
+
+.whole-play {
+  font: inherit;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--highlight);
+  border: none;
+  border-radius: 999px;
+  padding: 10px 20px;
+  cursor: pointer;
+}
