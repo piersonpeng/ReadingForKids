@@ -384,6 +384,8 @@ body {
 
 .finish-word-info {
   flex: 1;
+  /* The text gives way before the row grows past the reading column. */
+  min-width: 0;
 }
 
 .finish-word-name {
