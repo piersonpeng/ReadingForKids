@@ -1463,7 +1463,7 @@ git commit -m "feat: add the finish screen"
 
 **Files:**
 - Create: `frontend/src/screens/WholeStory.tsx`, `frontend/src/screens/WholeStory.test.tsx`
-- Modify: `frontend/src/styles.css` (append a `/* Whole story */` block)
+- Modify: `frontend/src/styles.css` (append a `/* Whole story */` block); `frontend/src/audio/usePlayer.ts` and `frontend/src/audio/usePlayer.test.ts` (the loaded clip is remembered per audio element, not per hook)
 
 **Interfaces:**
 - Consumes: `Story` from `../types`; `findWordEntry`, `layoutWords`, `wordIndexAt`, `DisplayWord` from `../content/words`; `usePlayer` from `../audio/usePlayer`; `AudioLike` from `../audio/audioLike`; `StoryText`, `WordSheet`.
@@ -1477,7 +1477,7 @@ export interface WholeStoryProps {
 }
 ```
 
-**Behaviour.** A header with `{title} · 全文` and a close button (`关闭`). Every page's text stacked in order, no pictures: each page sits in a wrapper carrying `data-testid="whole-page-{index}"`, and the wrapper of the page being read carries `aria-current="true"` and is scrolled into view. A bottom bar with `{n} / {total}` and one button (`播放全文` / `暂停`) that plays every page's clip in turn without stopping, from the first page to the last, marking the word being read. Tapping a word stops playback and opens its sheet, speaking from the same audio element; closing the sheet does not resume.
+**Behaviour.** A header with `{title} · 全文` and a close button (`关闭`). Every page's text stacked in order, no pictures: each page sits in a wrapper carrying `data-testid="whole-page-{index}"`, and the wrapper of the page being read carries `aria-current="true"` and is scrolled into view. A bottom bar with `{n} / {total}` and one button (`播放全文` / `暂停`) that plays every page's clip in turn without stopping, from the first page to the last, marking the word being read. Tapping a word stops playback and opens its sheet, speaking from the same audio element; closing the sheet does not resume. Two players share one element, so the player remembers which clip an element has loaded per element, not per hook: after the sheet has spoken a word from another page, pressing play again loads the clip the screen asks for.
 
 - [ ] **Step 1: Write the failing test**
 
