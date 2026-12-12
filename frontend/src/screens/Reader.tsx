@@ -34,14 +34,21 @@ function bareWord(token: string): string {
 }
 
 export function Reader({ story, initialPage, onPageChange, onFinish, onExit, audio }: ReaderProps) {
-  const [pageIndex, setPageIndex] = useState(initialPage)
+  const total = story.pages.length
+  /**
+   * The page the reader opens on. The page it is given can point past the
+   * last page, if the story was longer before, so it is clamped to the pages
+   * this story has now.
+   */
+  const [pageIndex, setPageIndex] = useState(() =>
+    Math.min(Math.max(initialPage, 0), Math.max(total - 1, 0)),
+  )
   /** The word the child tapped, the one the sheet is about. */
   const [chosen, setChosen] = useState<DisplayWord | null>(null)
   const player = usePlayer(audio)
   const { playing, play, pause } = player
 
   const page = story.pages[pageIndex]
-  const total = story.pages.length
 
   /**
    * The words on the page, with the times they are spoken at. A page with no
@@ -119,8 +126,6 @@ export function Reader({ story, initialPage, onPageChange, onFinish, onExit, aud
     return { url: page.audioUrl, from: start, to: end }
   }, [chosen, page])
 
-  if (!page) return null
-
   return (
     <div className="reader">
       <header className="reader-top">
@@ -129,43 +134,47 @@ export function Reader({ story, initialPage, onPageChange, onFinish, onExit, aud
         </button>
         <h1 className="reader-title">{story.title}</h1>
         <p className="reader-count">
-          {pageIndex + 1} / {total}
+          {total === 0 ? 0 : pageIndex + 1} / {total}
         </p>
       </header>
 
-      <div
-        className="reader-page"
-        data-testid="reader-page"
-        onPointerDown={handlePointerDown}
-        onPointerUp={handlePointerUp}
-      >
-        <Picture url={page.imageUrl} alt={page.text} />
-        <StoryText
-          text={page.text}
-          words={words}
-          activeIndex={activeIndex}
-          onWordTap={handleWordTap}
-        />
-      </div>
+      {page && (
+        <>
+          <div
+            className="reader-page"
+            data-testid="reader-page"
+            onPointerDown={handlePointerDown}
+            onPointerUp={handlePointerUp}
+          >
+            <Picture url={page.imageUrl} alt={page.text} />
+            <StoryText
+              text={page.text}
+              words={words}
+              activeIndex={activeIndex}
+              onWordTap={handleWordTap}
+            />
+          </div>
 
-      <div className="reader-bottom">
-        <button
-          type="button"
-          className="reader-button"
-          onClick={goBack}
-          disabled={pageIndex === 0}
-        >
-          上一页
-        </button>
-        {page.audioUrl !== null && (
-          <button type="button" className="reader-button reader-play" onClick={togglePlay}>
-            {playing ? '暂停' : '播放'}
-          </button>
-        )}
-        <button type="button" className="reader-button" onClick={goForward}>
-          下一页
-        </button>
-      </div>
+          <div className="reader-bottom">
+            <button
+              type="button"
+              className="reader-button"
+              onClick={goBack}
+              disabled={pageIndex === 0}
+            >
+              上一页
+            </button>
+            {page.audioUrl !== null && (
+              <button type="button" className="reader-button reader-play" onClick={togglePlay}>
+                {playing ? '暂停' : '播放'}
+              </button>
+            )}
+            <button type="button" className="reader-button" onClick={goForward}>
+              下一页
+            </button>
+          </div>
+        </>
+      )}
 
       {chosen && (
         <WordSheet

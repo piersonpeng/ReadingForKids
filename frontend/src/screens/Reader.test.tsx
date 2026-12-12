@@ -97,3 +97,8 @@ test('the back button leaves the reader', async () => {
   await userEvent.click(screen.getByRole('button', { name: '返回书架' }))
   expect(onExit).toHaveBeenCalledOnce()
 })
+
+test('opens on the last page when the page it was given is past the end', () => {
+  render(<Reader story={realStory} initialPage={99} onPageChange={noop} onFinish={noop} onExit={noop} audio={createFakeAudio()} />)
+  expect(screen.getByText('8 / 8')).toBeInTheDocument()
+})
