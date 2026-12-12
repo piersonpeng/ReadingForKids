@@ -326,3 +326,124 @@ body {
   background: var(--highlight);
   border-color: transparent;
 }
+
+/* Finish: the celebration, the new words, and the two ways out. */
+
+.finish {
+  padding: 24px 0 48px;
+}
+
+.finish-header {
+  text-align: center;
+  margin-bottom: 24px;
+}
+
+.finish-title {
+  margin: 0 0 6px;
+  font-size: 30px;
+}
+
+.finish-story-title {
+  margin: 0 0 4px;
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.finish-count {
+  margin: 0;
+  font-size: 16px;
+  color: #6f6559;
+}
+
+/* The new words: one card each, with the speaker beside it. */
+
+.finish-words-title {
+  margin: 0 0 12px;
+  font-size: 20px;
+}
+
+.finish-word-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.finish-word {
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  background: #fff;
+  border: 1px solid #e6ddcd;
+  border-radius: 16px;
+}
+
+.finish-word-info {
+  flex: 1;
+}
+
+.finish-word-name {
+  margin: 0 0 2px;
+  font-size: 21px;
+  font-weight: 700;
+}
+
+.finish-word-phonetic {
+  margin: 0 0 6px;
+  font-size: 15px;
+  color: #6f6559;
+}
+
+.finish-word-meaning {
+  margin: 0;
+  font-size: 18px;
+}
+
+.finish-word-hint {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #6f6559;
+}
+
+.finish-word-listen {
+  flex: none;
+  font: inherit;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--highlight);
+  border: none;
+  border-radius: 999px;
+  padding: 10px 16px;
+  cursor: pointer;
+}
+
+/* The two ways on: read it all again, or go back to the shelf. */
+
+.finish-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.finish-button {
+  font: inherit;
+  font-weight: 700;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid #e6ddcd;
+  border-radius: 999px;
+  padding: 10px 20px;
+  cursor: pointer;
+}
+
+.finish-whole {
+  background: var(--highlight);
+  border-color: transparent;
+}
