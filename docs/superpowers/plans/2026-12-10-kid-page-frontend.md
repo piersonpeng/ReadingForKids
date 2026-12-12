@@ -1477,14 +1477,14 @@ export interface WholeStoryProps {
 }
 ```
 
-**Behaviour.** A header with `{title} · 全文` and a close button (`关闭`). Every page's text stacked in order, no pictures: each page sits in a wrapper carrying `data-testid="whole-page-{index}"`, and the wrapper of the page being read carries `aria-current="true"` and is scrolled into view. A bottom bar with `{n} / {total}` and one button (`播放全文` / `暂停`) that plays every page's clip in turn without stopping, from the first page to the last, marking the word being read. Tapping a word stops playback and opens its sheet, speaking from the same audio element; closing the sheet does not resume. Two players share one element, so the player remembers which clip an element has loaded per element, not per hook: after the sheet has spoken a word from another page, pressing play again loads the clip the screen asks for.
+**Behaviour.** A header with `{title} · 全文` and a close button (`关闭`). Every page's text stacked in order, no pictures: each page sits in a wrapper carrying `data-testid="whole-page-{index}"`, and the wrapper of the page being read carries `aria-current="true"` and is scrolled into view. A bottom bar with `{n} / {total}` and one button (`播放全文` / `暂停`) that plays every page's clip in turn without stopping, from the first page to the last, marking the word being read. Tapping a word stops playback and opens its sheet, speaking from the same audio element; closing the sheet does not resume. Two players share one element, so the player keeps its record of an element per element, not per hook: which clip the element has loaded, and which player started it. After the sheet has spoken a word from another page, pressing play again loads the clip the screen asks for; and only the player that started the clip an element has loaded moves on when that element ends, so a screen's queue cannot start again while its sheet is speaking.
 
 - [ ] **Step 1: Write the failing test**
 
 `frontend/src/screens/WholeStory.test.tsx`:
 
 ```tsx
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { realStory } from '../content/realStory'
@@ -1551,6 +1551,29 @@ test('closing leaves the screen', async () => {
   render(<WholeStory story={realStory} onClose={onClose} audio={createFakeAudio()} />)
   await userEvent.click(screen.getByRole('button', { name: '关闭' }))
   expect(onClose).toHaveBeenCalledOnce()
+})
+
+test('the story stays stopped when the tapped word ends', async () => {
+  const audio = createFakeAudio()
+  render(<WholeStory story={realStory} onClose={() => {}} audio={audio} />)
+  await userEvent.click(screen.getByRole('button', { name: '播放全文' }))
+  await userEvent.click(within(screen.getByTestId('whole-page-6')).getByRole('button', { name: 'toothpaste' }))
+  expect(audio.src).toBe(realStory.pages[6].audioUrl)
+  await act(async () => {
+    audio.finish()
+  })
+  expect(audio.src).toBe(realStory.pages[6].audioUrl)
+  expect(screen.getByRole('button', { name: '播放全文' })).toBeInTheDocument()
+})
+
+test('playing again after a word starts from the first page', async () => {
+  const audio = createFakeAudio()
+  render(<WholeStory story={realStory} onClose={() => {}} audio={audio} />)
+  await userEvent.click(screen.getByRole('button', { name: '播放全文' }))
+  await userEvent.click(within(screen.getByTestId('whole-page-6')).getByRole('button', { name: 'toothpaste' }))
+  await userEvent.click(screen.getByTestId('sheet-backdrop'))
+  await userEvent.click(screen.getByRole('button', { name: '播放全文' }))
+  expect(audio.src).toBe(realStory.pages[0].audioUrl)
 })
 ```
 
