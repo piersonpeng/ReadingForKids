@@ -4,11 +4,13 @@
 
 **Goal:** Build the kid page as a running React web app — bookshelf, reader, word sheet, finish screen and whole-story screen — driven by the sample content in `sample-content/`, with no backend and no HTTP.
 
-**Architecture:** A Vite + React + TypeScript app in `frontend/`. A content module turns `sample-content/manifest.json` and the asset files into typed story data and adds fabricated fixture stories. Screens are prop-driven components; one small audio layer wraps a single `HTMLAudioElement` per screen; progress lives in local storage. No router, no state library, no network.
+**Architecture:** A Vite + React + TypeScript app in `frontend/`. A content module turns `sample-content/manifest.json` and the asset files into typed story data and adds fabricated fixture stories. Screens are prop-driven components; one small audio layer wraps a single app-owned `HTMLAudioElement` that the mounted screen and its word sheet share; progress lives in local storage. No router, no state library, no network.
 
 **Tech Stack:** React 19.3, Vite 8.4, TypeScript 7.0, Vitest 5.1 with Testing Library 16 and jsdom 31, plain CSS.
 
 **Spec:** `docs/superpowers/specs/2026-12-10-kid-page-prototype-design.md`
+
+**Status:** implemented on the branch `kid-page-frontend` (2026-12-13). The step checkboxes below were not ticked as the work went; the branch's commits are the record.
 
 ## Global Constraints
 
@@ -42,6 +44,7 @@
 | Word sheet replay | `再听一遍` |
 | Finish heading | `读完啦！` |
 | Finish new-words heading | `新单词` |
+| Finish word speaker | `听 {word}` |
 | Finish read count | `已读 {n} 本` |
 | Finish whole-story button | `全文跟读` |
 | Finish back button | `回书架` |
@@ -1721,7 +1724,7 @@ Run `npm run dev` and open the printed URL. Check each of these, and fix anythin
 - Tapping `toothbrush` speaks it and opens the sheet with its sound, meaning and bridge line. Tapping outside closes it.
 - Swiping left and right turns pages; swiping right on page 1 does nothing.
 - After the last page the finish screen shows the two new words with speakers, and `已读 1 本`.
-- `全文跟读` plays the whole story without stopping, the view following the sentence; tapping a word still opens the sheet.
+- `全文跟读` opens the whole story; `播放全文` plays it without stopping, the view following the sentence; tapping a word still opens the sheet.
 - Back on the shelf, the count is 1 and there is no keep-reading card.
 - A fixture story opens, reads as plain text with no play button, and offers no whole story on its finish screen.
 - On a wide window the reading column stays centred and phone-shaped.
