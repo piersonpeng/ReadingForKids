@@ -1,4 +1,4 @@
-import { beforeEach, expect, test } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 import { stories } from '../content/library'
 import { realStory } from '../content/realStory'
 import {
@@ -22,6 +22,29 @@ test('survives storage that is not ours', () => {
   expect(loadProgress()).toEqual({ stories: {} })
   localStorage.setItem(STORAGE_KEY, JSON.stringify({ stories: { 'brush-your-teeth': { lastPage: 'x' } } }))
   expect(loadProgress()).toEqual({ stories: {} })
+})
+
+test('a device that will not hand over its storage still starts', () => {
+  const blocked = vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
+    throw new DOMException('The operation is insecure.', 'SecurityError')
+  })
+  try {
+    expect(() => loadProgress()).not.toThrow()
+    expect(loadProgress()).toEqual({ stories: {} })
+  } finally {
+    blocked.mockRestore()
+  }
+})
+
+test('a device that refuses the write does not break the app', () => {
+  const full = {
+    getItem: () => null,
+    setItem: () => {
+      throw new DOMException('The quota has been exceeded.', 'QuotaExceededError')
+    },
+  } as unknown as Storage
+  const progress = openStory({ stories: {} }, realStory.id, 1000)
+  expect(() => saveProgress(progress, full)).not.toThrow()
 })
 
 test('opening a story stamps it and starts it at page one', () => {

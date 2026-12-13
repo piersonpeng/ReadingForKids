@@ -43,10 +43,20 @@ export function WordSheet({ word, entry, clip, onClose, audio }: WordSheetProps)
     play({ url, from, to })
   }, [url, from, to, play])
 
+  // A tap outside closes the sheet; Escape does too, for a keyboard or a
+  // switch that cannot reach the backdrop.
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [onClose])
+
   return (
     <div className="word-sheet-layer">
       <div className="sheet-backdrop" data-testid="sheet-backdrop" onClick={onClose} />
-      <div className="word-sheet" role="dialog" aria-label={word}>
+      <div className="word-sheet" role="dialog" aria-modal="true" aria-label={word}>
         <p className="word-sheet-word">{word}</p>
         {entry && <p className="word-sheet-phonetic">{entry.phonetic}</p>}
         {entry && <p className="word-sheet-meaning">{entry.meaningZh}</p>}

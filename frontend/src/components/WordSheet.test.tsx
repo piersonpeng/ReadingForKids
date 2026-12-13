@@ -32,6 +32,13 @@ test('tapping outside closes it', async () => {
   expect(onClose).toHaveBeenCalledOnce()
 })
 
+test('Escape closes it', async () => {
+  const onClose = vi.fn()
+  render(<WordSheet word="toothbrush" entry={toothbrush} clip={clip} onClose={onClose} audio={createFakeAudio()} />)
+  await userEvent.keyboard('{Escape}')
+  expect(onClose).toHaveBeenCalledOnce()
+})
+
 test('a word with no entry shows only itself', () => {
   render(<WordSheet word="zzz" entry={null} clip={clip} onClose={() => {}} audio={createFakeAudio()} />)
   expect(screen.getByRole('dialog', { name: 'zzz' })).toBeInTheDocument()

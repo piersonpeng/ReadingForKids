@@ -64,6 +64,17 @@ test('a swipe turns the page, a short or diagonal drag does not', () => {
   expect(onPageChange).toHaveBeenCalledWith(1)
 })
 
+test('a drag the browser cancelled does not turn the page later', () => {
+  const onPageChange = vi.fn()
+  render(<Reader story={realStory} initialPage={0} onPageChange={onPageChange} onFinish={noop} onExit={noop} audio={createFakeAudio()} />)
+  const area = screen.getByTestId('reader-page')
+  fireEvent.pointerDown(area, { clientX: 200, clientY: 200 })
+  fireEvent.pointerCancel(area)
+  fireEvent.pointerUp(area, { clientX: 80, clientY: 200 })
+  expect(onPageChange).not.toHaveBeenCalled()
+  expect(screen.getByText('1 / 8')).toBeInTheDocument()
+})
+
 test('a page without audio has no play button and plain text', () => {
   const partial: Story = {
     ...realStory,

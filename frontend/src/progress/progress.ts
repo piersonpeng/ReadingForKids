@@ -54,10 +54,18 @@ function withRecord(progress: Progress, storyId: string, record: StoryProgress):
 
 /**
  * The stored progress. Anything that is not our own shape is ignored, so a
- * broken or half-written entry never stops the app from starting.
+ * broken or half-written entry never stops the app from starting. A device
+ * that will not hand over its storage at all is treated the same way: the
+ * child gets an empty shelf rather than no app.
  */
-export function loadProgress(storage: Storage = defaultStorage()): Progress {
-  const raw = storage.getItem(STORAGE_KEY)
+export function loadProgress(storage?: Storage): Progress {
+  let raw: string | null
+  try {
+    raw = (storage ?? defaultStorage()).getItem(STORAGE_KEY)
+  } catch {
+    return { stories: {} }
+  }
+
   if (raw === null) {
     return { stories: {} }
   }
@@ -84,9 +92,17 @@ export function loadProgress(storage: Storage = defaultStorage()): Progress {
   return { stories }
 }
 
-/** Writes the progress to the device. */
-export function saveProgress(progress: Progress, storage: Storage = defaultStorage()): void {
-  storage.setItem(STORAGE_KEY, JSON.stringify(progress))
+/**
+ * Writes the progress to the device. A device that refuses the write, because
+ * its storage is full or blocked, loses this session's progress and nothing
+ * else: the app keeps running.
+ */
+export function saveProgress(progress: Progress, storage?: Storage): void {
+  try {
+    ;(storage ?? defaultStorage()).setItem(STORAGE_KEY, JSON.stringify(progress))
+  } catch {
+    // Nothing to do: there is nowhere to write it, and the app must go on.
+  }
 }
 
 /**

@@ -70,10 +70,6 @@ export function App() {
 
   const story = screen.name === 'shelf' ? null : storyById(screen.storyId)
 
-  /**
-   * The screen the app is on. Only one of them is mounted at a time, so the
-   * audio element is never held by two players at once.
-   */
   function renderScreen() {
     if (screen.name === 'shelf' || story === null) {
       return (

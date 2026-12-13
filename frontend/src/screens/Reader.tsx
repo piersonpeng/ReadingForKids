@@ -88,6 +88,11 @@ export function Reader({ story, initialPage, onPageChange, onFinish, onExit, aud
     dragStart.current = { x: event.clientX, y: event.clientY }
   }
 
+  /** The browser took the gesture for itself, so there is no drag to read. */
+  const handlePointerCancel = () => {
+    dragStart.current = null
+  }
+
   /** A drag that is mostly sideways turns the page. */
   const handlePointerUp = (event: PointerEvent) => {
     const start = dragStart.current
@@ -145,6 +150,7 @@ export function Reader({ story, initialPage, onPageChange, onFinish, onExit, aud
             data-testid="reader-page"
             onPointerDown={handlePointerDown}
             onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerCancel}
           >
             <Picture url={page.imageUrl} alt={page.text} />
             <StoryText
