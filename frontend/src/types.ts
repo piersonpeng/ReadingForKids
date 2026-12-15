@@ -19,7 +19,7 @@ export interface WordEntry {
 
 export interface PageWord {
   text: string
-  /** Seconds into the page clip. */
+  /** Seconds from the start of the audio file. */
   start: number
   end: number
   extension: boolean
@@ -29,6 +29,8 @@ export interface Page {
   text: string
   imageUrl: string | null
   audioUrl: string | null
+  from?: number
+  to?: number
   duration: number | null
   /** Empty when the page has no audio. */
   words: PageWord[]
@@ -43,6 +45,8 @@ export interface Course {
 }
 
 export interface Story {
+  tracks?: import('./narration').Track[]
+  recording?: string
   id: string
   title: string
   coverUrl: string | null

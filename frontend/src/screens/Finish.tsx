@@ -1,3 +1,4 @@
+import { useSpeech } from '../audio/useSpeech'
 /**
  * The finish screen: the story is over.
  *
@@ -39,6 +40,7 @@ function NewWord({
   spoken: SpokenWord | null
   onPlay(spoken: SpokenWord): void
 }) {
+  const speech = useSpeech()
   return (
     <li className="finish-word">
       <div className="finish-word-info">
@@ -47,8 +49,12 @@ function NewWord({
         <p className="finish-word-meaning">{entry.meaningZh}</p>
         {entry.hintZh !== null && <p className="finish-word-hint">{entry.hintZh}</p>}
       </div>
-      {spoken !== null && (
-        <button type="button" className="finish-word-listen" onClick={() => onPlay(spoken)}>
+      {(spoken || speech.supported) && (
+        <button
+          type="button"
+          className="finish-word-listen"
+          onClick={() => (spoken ? onPlay(spoken) : speech.say([entry.word]))}
+        >
           听 {entry.word}
         </button>
       )}
@@ -56,13 +62,7 @@ function NewWord({
   )
 }
 
-export function Finish({
-  story,
-  finishedCount,
-  onBackToShelf,
-  onWholeStory,
-  audio,
-}: FinishProps) {
+export function Finish({ story, finishedCount, onBackToShelf, onWholeStory, audio }: FinishProps) {
   const player = usePlayer(audio)
   const { play } = player
 
@@ -98,19 +98,14 @@ export function Finish({
           <h2 className="finish-words-title">新单词</h2>
           <ul className="finish-word-list">
             {newWords.map(({ entry, spoken }) => (
-              <NewWord
-                key={entry.word}
-                entry={entry}
-                spoken={spoken}
-                onPlay={sayWord}
-              />
+              <NewWord key={entry.word} entry={entry} spoken={spoken} onPlay={sayWord} />
             ))}
           </ul>
         </section>
       )}
 
       <div className="finish-actions">
-        {hasCompleteAudio(story) && (
+        {(story.recording || hasCompleteAudio(story) || window.speechSynthesis) && (
           <button type="button" className="finish-button finish-whole" onClick={onWholeStory}>
             全文跟读
           </button>

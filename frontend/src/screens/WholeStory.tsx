@@ -1,3 +1,4 @@
+import { useSpeech } from '../audio/useSpeech'
 /**
  * The whole story: every page of the book, stacked in order.
  *
@@ -16,8 +17,12 @@ import { findWordEntry, layoutWords, wordIndexAt, type DisplayWord } from '../co
 import type { Story } from '../types'
 
 export interface WholeStoryProps {
+  rate?: number
+  controls?: React.ReactNode
   story: Story
   onClose(): void
+  onProgress?(index: number): void
+  onComplete?(): void
   /** The audio element of the app; a new one is made when it is not given. */
   audio?: AudioLike
 }
@@ -27,9 +32,32 @@ function bareWord(token: string): string {
   return token.replace(/[.,!?;:…]+$/, '')
 }
 
-export function WholeStory({ story, onClose, audio }: WholeStoryProps) {
-  const player = usePlayer(audio)
-  const { playing, clipIndex, currentTime, playAll, pause } = player
+export function WholeStory({
+  story,
+  onClose,
+  audio,
+  onProgress,
+  onComplete,
+  controls,
+  rate,
+}: WholeStoryProps) {
+  const resumeAt = useRef(0)
+  const player = usePlayer(
+    audio,
+    () => {
+      resumeAt.current = 0
+      onComplete?.()
+    },
+    rate,
+  )
+  const { clipIndex, currentTime, playAll } = player
+  const speech = useSpeech(onComplete)
+  const playing = player.playing || speech.index >= 0
+  const pause = () => {
+    if (story.recording && player.playing) resumeAt.current = player.currentTime
+    player.pause()
+    speech.stop()
+  }
 
   const total = story.pages.length
 
@@ -48,12 +76,24 @@ export function WholeStory({ story, onClose, audio }: WholeStoryProps) {
 
   /** The words on every page, with the times they are spoken at. */
   const pageWords = useMemo(
-    () => story.pages.map((page) => layoutWords(page.text, page.words)),
+    () => story.pages.map((page) => layoutWords(page.text, page.words, story.words)),
     [story],
   )
 
   /** The page being read: the one the loaded clip belongs to. */
-  const activeIndex = readable[clipIndex]?.index ?? 0
+  const synced = story.recording && readable.length === total
+  const activeIndex =
+    speech.index >= 0
+      ? speech.index
+      : synced
+        ? story.pages.reduce((active, p, i) => ((p.from ?? 0) <= currentTime ? i : active), 0)
+        : (readable[clipIndex]?.index ?? 0)
+
+  const report = useRef(onProgress)
+  report.current = onProgress
+  useEffect(() => {
+    if (playing && (!story.recording || synced)) report.current?.(activeIndex)
+  }, [activeIndex, playing, story.recording, synced])
 
   /** The word being read right now; -1 when the story is still. */
   const activeWord = playing ? wordIndexAt(pageWords[activeIndex] ?? [], currentTime) : -1
@@ -80,7 +120,8 @@ export function WholeStory({ story, onClose, audio }: WholeStoryProps) {
       pause()
       return
     }
-    if (readable.length === 0) return
+    if (story.recording) return player.play({ url: story.recording, from: resumeAt.current })
+    if (readable.length !== total) return speech.say(story.pages.map((p) => p.text))
     playAll(readable.map((item) => ({ url: item.audioUrl })))
   }
 
@@ -103,13 +144,14 @@ export function WholeStory({ story, onClose, audio }: WholeStoryProps) {
         </button>
       </header>
 
+      {controls}
       <div className="whole-pages">
         {story.pages.map((page, index) => (
           <div
             key={index}
             className="whole-page"
             data-testid={`whole-page-${index}`}
-            aria-current={index === activeIndex ? 'true' : undefined}
+            aria-current={index === activeIndex && (!story.recording || synced) ? 'true' : undefined}
             ref={index === activeIndex ? activeWrapper : undefined}
           >
             <StoryText
@@ -123,8 +165,12 @@ export function WholeStory({ story, onClose, audio }: WholeStoryProps) {
       </div>
 
       <div className="whole-bottom">
-        <p className="whole-count">{`${activeIndex + 1} / ${total}`}</p>
-        {readable.length > 0 && (
+        <p className="whole-count">
+          {story.recording && !synced ? '全文录音' : `${activeIndex + 1} / ${total}`}
+        </p>
+        {player.failed && <span role="alert">录音加载失败，请刷新重试。</span>}
+        {speech.error && <span role="alert">{speech.error}</span>}
+        {(story.recording || readable.length > 0 || speech.supported) && (
           <button
             type="button"
             className="whole-play"

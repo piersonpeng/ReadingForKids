@@ -8,9 +8,11 @@ export interface Clip {
   from?: number
   /** Where in the clip to stop, in seconds. */
   to?: number
+  loop?: boolean
 }
 
 export interface Player {
+  failed: boolean
   playing: boolean
   /** Which clip of the last `playAll` is loaded; 0 for a single clip. */
   clipIndex: number
@@ -21,12 +23,13 @@ export interface Player {
 }
 
 interface PlayerState {
+  failed: boolean
   playing: boolean
   clipIndex: number
   currentTime: number
 }
 
-const AT_REST: PlayerState = { playing: false, clipIndex: 0, currentTime: 0 }
+const AT_REST: PlayerState = { failed: false, playing: false, clipIndex: 0, currentTime: 0 }
 
 /** What one audio element is holding, and who started it. */
 interface ElementRecord {
@@ -56,7 +59,11 @@ const elementRecords = new WeakMap<AudioLike, ElementRecord>()
  * outside React), and a fresh one is handed out whenever the player changes,
  * so a consumer that depends on the player as a whole redraws with it.
  */
-export function usePlayer(audio?: AudioLike): Player {
+export function usePlayer(audio?: AudioLike, onComplete?: () => void, rate = 1): Player {
+  const speed = useRef(rate)
+  speed.current = rate
+  const completed = useRef(onComplete)
+  completed.current = onComplete
   const elementRef = useRef<AudioLike | null>(null)
   /** The element the screen brought, if it brought one. */
   const givenRef = useRef(audio)
@@ -96,6 +103,7 @@ export function usePlayer(audio?: AudioLike): Player {
 
     const view = viewRef.current
     if (view) {
+      view.failed = state.failed
       view.playing = state.playing
       view.clipIndex = state.clipIndex
       view.currentTime = state.currentTime
@@ -132,6 +140,11 @@ export function usePlayer(audio?: AudioLike): Player {
     const clip = clipRef.current
 
     if (clip && clip.to !== undefined && time >= clip.to) {
+      if (clip.loop) {
+        audio.currentTime = clip.from ?? 0
+        frameRef.current = requestAnimationFrame(follow)
+        return
+      }
       audio.pause()
       playingRef.current = false
       change({ playing: false, currentTime: time })
@@ -169,6 +182,7 @@ export function usePlayer(audio?: AudioLike): Player {
       // when the element ends.
       elementRecords.set(audio, { url: clip.url, owner: ownerRef.current })
 
+      audio.playbackRate = speed.current
       audio.currentTime = from
       clipRef.current = clip
       playingRef.current = true
@@ -176,21 +190,18 @@ export function usePlayer(audio?: AudioLike): Player {
       const attempt = attemptRef.current + 1
       attemptRef.current = attempt
 
-      change({ playing: true, clipIndex: indexRef.current, currentTime: from })
+      change({ failed: false, playing: true, clipIndex: indexRef.current, currentTime: from })
       startFrames()
 
       const refuse = () => {
-        if (attemptRef.current !== attempt) return
+        if (attemptRef.current !== attempt || !playingRef.current) return
         playingRef.current = false
         stopFrames()
-        change({ playing: false })
+        change({ playing: false, failed: true })
       }
 
       try {
-        audio.play().then(
-          () => undefined,
-          refuse,
-        )
+        audio.play().then(() => undefined, refuse)
       } catch {
         refuse()
       }
@@ -234,8 +245,12 @@ export function usePlayer(audio?: AudioLike): Player {
     // a word, say — and this player's queue must not be woken by an element
     // that is not its own.
     const record = elementRecords.get(audio)
-    if (!record || record.owner !== ownerRef.current) return
+    if (!record || record.owner !== ownerRef.current || !playingRef.current) return
 
+    if (clipRef.current?.loop) {
+      startClip(clipRef.current)
+      return
+    }
     const next = indexRef.current + 1
     const queue = queueRef.current
 
@@ -248,7 +263,12 @@ export function usePlayer(audio?: AudioLike): Player {
     playingRef.current = false
     stopFrames()
     change({ playing: false })
+    completed.current?.()
   }, [change, startClip, stopFrames])
+
+  useEffect(() => {
+    if (playingRef.current) element().playbackRate = rate
+  }, [element, rate])
 
   useEffect(() => {
     const audio = element()
@@ -281,6 +301,7 @@ export function usePlayer(audio?: AudioLike): Player {
   let view = viewRef.current
   if (!view || versionRef.current !== version) {
     view = {
+      failed: state.failed,
       playing: state.playing,
       clipIndex: state.clipIndex,
       currentTime: state.currentTime,

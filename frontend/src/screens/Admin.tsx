@@ -1,0 +1,924 @@
+import { realStory } from '../content/realStory'
+import { AudioEditor } from './AudioEditor'
+import { voices } from '../narration'
+import { PromptSettings, LengthReport } from './PromptSettings'
+import { gradeIndex, levelFor, lengthLabel, storyPrompt, type StorySettings } from '../storySettings'
+import { glossary, missingWords } from '../content/dictionary'
+import { useState, useEffect } from 'react'
+import {
+  AudioLines,
+  ArrowLeft,
+  SlidersHorizontal,
+  Plus,
+  Trash2,
+  PenLine,
+  Download,
+  ClipboardPaste,
+  Sparkles,
+  BookOpen,
+  Library,
+  Upload,
+  Save,
+} from 'lucide-react'
+import {
+  label,
+  lines,
+  parseWords,
+  bookSchema,
+  unitSchema,
+  seed,
+  type Book,
+  type Catalog,
+  type Item,
+} from '../catalog'
+
+async function request<T>(route: string, token: string, payload?: unknown): Promise<T> {
+  const response = await fetch('/api/' + route, {
+    method: payload ? 'POST' : 'GET',
+    headers: {
+      'X-Reading-Admin': '1',
+      'Content-Type': 'application/json',
+      Authorization: 'Bearer ' + token,
+    },
+    body: payload ? JSON.stringify(payload) : undefined,
+  })
+  const result = await response.json()
+  if (!response.ok) throw new Error(result.error || '请求失败')
+  return result
+}
+const message = (e: unknown) => (e instanceof Error ? e.message : '请求失败')
+const emptyBook = (): Book => ({
+  id: crypto.randomUUID(),
+  publisher: '',
+  gradeLevel: '三年级',
+  term: '上册',
+  units: [],
+})
+const emptyStory = (book?: Book): Item => ({
+  id: crypto.randomUUID(),
+  title: '',
+  bookId: book?.id || '',
+  position: book?.units[0]?.position || 0,
+  pages: [],
+  published: false,
+  words: [],
+})
+const formatWords = (words: Book['units'][number]['words']) =>
+  words.map((w) => w.word + '：' + w.meaningZh).join('\n')
+type Save = (data: Catalog) => Promise<boolean>
+
+export function Admin({ onChange }: { onChange: (data: Catalog) => void }) {
+  const [token, setToken] = useState('')
+  const [library, setLibrary] = useState<Catalog>()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    if (error) document.querySelector('[role=alert]')?.scrollIntoView?.({ block: 'nearest' })
+  }, [error])
+  const [notice, setNotice] = useState('')
+  const [selected, setSelected] = useState('')
+  const [mode, setMode] = useState('故事管理')
+  const [audioId, setAudioId] = useState('')
+  const [story, setStory] = useState<Item>()
+  const [book, setBook] = useState<Book>()
+  const [theme, setTheme] = useState('')
+  const [reviews, setReviews] = useState<{ position: number; word: string; pattern: string }[]>([])
+  function loaded(data: Catalog) {
+    setLibrary(data)
+    onChange({
+      revision: data.revision,
+      books: data.books,
+      stories: data.stories.filter((s) => s.published),
+    })
+  }
+  async function login(key: string) {
+    try {
+      loaded(await request<Catalog>('admin', key))
+      setError('')
+    } catch (e) {
+      setError(message(e))
+    }
+  }
+  useEffect(() => {
+    void login('')
+  }, [])
+  const preferred = library?.books.find((b) => b.id === selected) ?? library?.books[0]
+  const listed = library?.stories.filter((s) => !selected || s.bookId === selected) ?? []
+  function change(tab: string) {
+    setAudioId('')
+    setMode(tab)
+    setError('')
+    setNotice('')
+    setReviews([])
+    setBook(undefined)
+    setStory(tab === '生成故事' ? emptyStory(preferred) : undefined)
+  }
+  const save: Save = async (data) => {
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const updated = await request<Catalog>('admin', token, data)
+      loaded(updated)
+      if (!updated.books.some((b) => b.id === selected)) setSelected('')
+      setNotice('已保存')
+      return true
+    } catch (e) {
+      setError(message(e))
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+  async function generate() {
+    if (!library || !story) return
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const result = await request<{ draft: Item; review: typeof reviews }>('generate', token, {
+        revision: library.revision,
+        bookId: story.bookId,
+        position: story.position,
+        theme,
+      })
+      if (await save({ ...library, stories: [result.draft, ...library.stories] })) {
+        setReviews(result.review)
+        setStory(result.draft)
+        setMode('故事管理')
+        setNotice('已保存草稿，请检查内容后发布')
+      }
+    } catch (e) {
+      setError(message(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const current = library?.books.find((b) => b.id === story?.bookId)
+  const unit = current?.units.find((u) => u.position === story?.position)
+  const editing = library?.stories.some((s) => s.id === story?.id)
+  const audioItem = library?.stories.find((s) => s.id === audioId)
+  const tabs = [
+    ['教材管理', Library],
+    ['生成故事', Sparkles],
+    ['故事管理', BookOpen],
+    ['提示词设置', SlidersHorizontal],
+  ] as const
+  return (
+    <div className="admin">
+      <header className="bar">
+        <div className="wrap">
+          <a className="logo" href="#shelf">
+            <img src="/sprout.svg" alt="" />
+            管理中心
+          </a>
+          <nav>
+            {tabs.map(([t, Icon]) => (
+              <button
+                disabled={!library || busy}
+                className={mode === t ? 'active' : ''}
+                key={t}
+                onClick={() => change(t)}
+              >
+                <Icon size={18} />
+                {t}
+              </button>
+            ))}
+          </nav>
+          <a className="admin-link" href="#shelf">
+            <ArrowLeft size={18} />
+            返回书架
+          </a>
+        </div>
+      </header>
+      <main className="wrap">
+        {error && <p role="alert">{error}</p>}
+        {notice && <p role="status">{notice}</p>}
+        {!library ? (
+          error ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                void login(token)
+              }}
+            >
+              <label>
+                管理员口令
+                <input type="password" value={token} onChange={(e) => setToken(e.target.value)} />
+              </label>
+              <button className="primary">登录</button>
+            </form>
+          ) : (
+            <p>加载中…</p>
+          )
+        ) : (
+          <fieldset disabled={busy}>
+            {mode === '提示词设置' ? (
+              <PromptSettings
+                initial={library.storySettings}
+                grade={preferred?.gradeLevel ?? '三年级'}
+                onSave={(storySettings) => save({ ...library, storySettings })}
+              />
+            ) : mode === '教材管理' ? (
+              book ? (
+                <BookEditor
+                  initial={book}
+                  library={library}
+                  save={save}
+                  close={(saved) => {
+                    setBook(undefined)
+                    if (saved) setSelected(saved.id)
+                  }}
+                  fail={setError}
+                />
+              ) : (
+                <>
+                  <div className="headline">
+                    <h1>教材管理</h1>
+                    <button
+                      className="primary"
+                      onClick={() => {
+                        setBook(emptyBook())
+                        setNotice('')
+                      }}
+                    >
+                      <Plus />
+                      新增或导入教材
+                    </button>
+                  </div>
+                  {library.books.map((b) => (
+                    <div className="row" key={b.id}>
+                      <div>
+                        <strong>{label(b)}</strong>
+                        <small>
+                          {b.units.length} 个单元 ·{' '}
+                          {library.stories.filter((s) => s.bookId === b.id).length} 篇故事
+                          {seed.books.some((x) => x.id === b.id) ? ' · 示例教材' : ''}
+                        </small>
+                      </div>
+                      <button
+                        onClick={() => {
+                          setBook(b)
+                          setNotice('')
+                          setError('')
+                        }}
+                      >
+                        <PenLine />
+                        编辑
+                      </button>
+                      <button
+                        title="删除教材"
+                        className="danger"
+                        onClick={() => {
+                          if (confirm('删除 ' + label(b) + ' 和其中的单元？'))
+                            void save({ ...library, books: library.books.filter((x) => x.id !== b.id) })
+                        }}
+                      >
+                        <Trash2 />
+                      </button>
+                    </div>
+                  ))}
+                </>
+              )
+            ) : audioItem ? (
+              <AudioEditor
+                key={audioItem.id}
+                item={audioItem}
+                token={token}
+                revision={library.revision}
+                setBusy={setBusy}
+                onChange={loaded}
+                close={() => change('故事管理')}
+              />
+            ) : story ? (
+              <div className="editor">
+                <div className="headline">
+                  <h1>{mode === '生成故事' ? mode : editing ? '编辑故事' : '新建故事'}</h1>
+                  <button onClick={() => change('故事管理')}>
+                    <ArrowLeft />
+                    故事列表
+                  </button>
+                </div>
+                <div className="fields">
+                  <label>
+                    教材版本
+                    <select
+                      value={story.bookId}
+                      onChange={(e) => {
+                        const b = library.books.find((x) => x.id === e.target.value)!
+                        setStory({ ...story, bookId: b.id, position: b.units[0]?.position ?? 0 })
+                      }}
+                    >
+                      {library.books.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {label(b)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    目标单元
+                    <select
+                      disabled={!current?.units.length}
+                      value={story.position}
+                      onChange={(e) => setStory({ ...story, position: Number(e.target.value) })}
+                    >
+                      {!unit && <option value={0}>暂无单元</option>}
+                      {current?.units.map((u) => (
+                        <option key={u.position} value={u.position}>
+                          Unit {u.position} · {u.title}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                {!current ? (
+                  <button
+                    onClick={() => {
+                      change('教材管理')
+                      setBook(emptyBook())
+                    }}
+                  >
+                    <Plus />
+                    新增教材
+                  </button>
+                ) : !unit ? (
+                  <FirstUnit
+                    key={current.id}
+                    book={current}
+                    submit={async (u) => {
+                      if (
+                        await save({
+                          ...library,
+                          books: library.books.map((b) =>
+                            b.id === current.id ? { ...b, units: [u] } : b,
+                          ),
+                        })
+                      ) {
+                        setStory({ ...story, position: u.position })
+                        setSelected(current.id)
+                      }
+                    }}
+                  />
+                ) : null}
+                {mode === '生成故事' ? (
+                  unit &&
+                  current && (
+                    <>
+                      <section className="plan">
+                        <h3>{unit.title}</h3>
+                        <p>
+                          <strong>
+                            {gradeIndex(current.gradeLevel) < 0
+                              ? '年级未识别，采用三年级'
+                              : current.gradeLevel}{' '}
+                            · {lengthLabel(levelFor(current.gradeLevel, library.storySettings))}
+                          </strong>
+                        </p>
+                        <p>{levelFor(current.gradeLevel, library.storySettings).guidance}</p>
+                        <p>围绕一件小事展开，按情节选用最多 4 个本单元词条和 2 组句式。</p>
+                        <p>候选词　{unit.words.map((w) => w.word).join(' · ')}</p>
+                        <p>候选句式　{unit.patterns.join('　')}</p>
+                        {current?.units
+                          .filter((u) => u.position < unit.position)
+                          .map((u) => (
+                            <p key={u.position}>复习 Unit {u.position} · 随机抽取 1 个词和 1 个句式</p>
+                          ))}
+                        <p>扩展词　由模型选择 1 至 3 个相关新词</p>
+                        <small>若词典有遗漏，将额外调用一次模型补充缺词释义。</small>
+                      </section>
+                      <label>
+                        故事主题（可选）
+                        <input
+                          maxLength={200}
+                          value={theme}
+                          placeholder="例如，生日收到一本书，书里的线索指向另一个惊喜"
+                          onChange={(e) => setTheme(e.target.value)}
+                        />
+                      </label>
+                      <details className="prompt-preview">
+                        <summary>预览完整提示词</summary>
+                        <pre>{storyPrompt(unit, current.gradeLevel, library.storySettings)}</pre>
+                      </details>
+                      <button className="primary" onClick={generate}>
+                        <Sparkles />
+                        {busy ? '正在生成…' : '生成故事草稿'}
+                      </button>
+                    </>
+                  )
+                ) : (
+                  <fieldset disabled={!unit} className="editor" hidden={!unit}>
+                    {reviews.map((r) => (
+                      <div key={r.position}>
+                        复习 Unit {r.position} · {r.word} · {r.pattern}
+                      </div>
+                    ))}
+                    {story.id === 'brush-your-teeth' && (
+                      <small>修改原文后将使用设备朗读，恢复原文即可恢复原录音。</small>
+                    )}
+                    <StoryEditor
+                      key={story.id}
+                      item={story}
+                      settings={library.storySettings}
+                      book={current}
+                      onSave={async (s, openAudio) => {
+                        if (
+                          await save({
+                            ...library,
+                            stories: editing
+                              ? library.stories.map((v) => (v.id === s.id ? s : v))
+                              : [s, ...library.stories],
+                          })
+                        ) {
+                          if (openAudio) {
+                            setAudioId(s.id)
+                            setNotice('')
+                          }
+                          if (selected) setSelected(s.bookId)
+                          setStory(undefined)
+                          setReviews([])
+                        }
+                      }}
+                    />
+                  </fieldset>
+                )}
+              </div>
+            ) : (
+              <>
+                <div className="headline">
+                  <h1>故事管理</h1>
+                  <button
+                    className="primary"
+                    onClick={() => {
+                      setNotice('')
+                      setStory(emptyStory(preferred))
+                    }}
+                  >
+                    <Plus />
+                    新建故事
+                  </button>
+                </div>
+                <label>
+                  按教材筛选
+                  <select value={selected} onChange={(e) => setSelected(e.target.value)}>
+                    <option value="">全部教材</option>
+                    {library.books.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {label(b)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {!listed.length && (
+                  <p>
+                    {preferred && !preferred.units.length
+                      ? '这册教材还没有单元。新建故事时可添加首个单元。'
+                      : '暂无故事'}
+                  </p>
+                )}
+                {listed.map((s) => (
+                  <div className="row" key={s.id}>
+                    <div>
+                      <strong>{s.title}</strong>
+                      <small>
+                        {label(library.books.find((b) => b.id === s.bookId)!)} · Unit {s.position} ·{' '}
+                        {s.pages.length} 段 ·{' '}
+                        {s.tracks?.length
+                          ? s.tracks.map((t) => voices[t.voice]).join(' / ') + '录音'
+                          : s.id === realStory.id &&
+                              s.pages.join('\n') === realStory.pages.map((p) => p.text).join('\n')
+                            ? '内置录音'
+                            : '设备朗读'}
+                      </small>
+                    </div>
+                    <span className={s.published ? 'live' : ''}>{s.published ? '已发布' : '草稿'}</span>
+                    <button
+                      onClick={() => {
+                        setError('')
+                        setNotice('')
+                        setAudioId(s.id)
+                      }}
+                    >
+                      <AudioLines />
+                      音频
+                    </button>
+                    <button
+                      onClick={() => {
+                        setStory(s)
+                        setNotice('')
+                        setError('')
+                      }}
+                    >
+                      <PenLine />
+                      编辑
+                    </button>
+                    <button
+                      className="danger"
+                      title="删除故事"
+                      onClick={() => {
+                        if (
+                          confirm('删除故事 ' + s.title + (s.tracks?.length ? ' 及其录音' : '') + '？')
+                        )
+                          void save({
+                            ...library,
+                            stories: library.stories.filter((x) => x.id !== s.id),
+                          })
+                      }}
+                    >
+                      <Trash2 />
+                    </button>
+                  </div>
+                ))}
+              </>
+            )}
+          </fieldset>
+        )}
+      </main>
+    </div>
+  )
+}
+function StoryEditor({
+  item,
+  book,
+  settings,
+  onSave,
+}: {
+  item: Item
+  book?: Book
+  settings?: StorySettings
+  onSave: (item: Item, openAudio: boolean) => void
+}) {
+  const [title, setTitle] = useState(item.title)
+  const [body, setBody] = useState(item.pages.join('\n'))
+  const [definitions, setDefinitions] = useState(formatWords(item.words))
+  const [hints, setHints] = useState(
+    item.words
+      .filter((w) => w.kind === 'extension')
+      .map((w) => w.word + '：' + w.hintZh)
+      .join('\n'),
+  )
+  const [error, setError] = useState('')
+  const fallback = book ? [...glossary(book, item.position, []).values()] : []
+  const missing = missingWords(lines(body), [...fallback, ...parseWords(definitions)])
+  function submit(published: boolean, openAudio = false) {
+    const ext = parseWords(hints)
+    const words = parseWords(definitions).map((w) => {
+      const old = item.words.find((d) => d.word === w.word)
+      const hint = ext.find((d) => d.word === w.word)
+      return {
+        ...w,
+        phonetic: old?.phonetic || '',
+        kind: hint
+          ? ('extension' as const)
+          : old?.kind === 'extension'
+            ? ('studied' as const)
+            : old?.kind || ('glue' as const),
+        hintZh: hint?.meaningZh ?? null,
+      }
+    })
+    if (ext.some((e) => !e.meaningZh || !words.some((w) => w.word === e.word)))
+      return setError('请在词典中填写扩展词的释义，并补充联想提示')
+    if (
+      item.tracks?.length &&
+      JSON.stringify(item.pages) !== JSON.stringify(lines(body)) &&
+      !confirm('正文已修改，保存后会删除原有配音和时间轴。确定保存？')
+    )
+      return
+    onSave({ ...item, title, pages: lines(body), words, published }, openAudio)
+  }
+  return (
+    <>
+      <label>
+        英文标题
+        <input value={title} onChange={(e) => setTitle(e.target.value)} />
+      </label>
+      <label>
+        故事正文（每行一段）
+        <textarea rows={8} value={body} onChange={(e) => setBody(e.target.value)} />
+      </label>
+      <small>
+        {item.tracks?.length ? '修改正文会移除已有录音。' : ''}
+        保存后可在故事列表中点击「音频」生成或上传录音。
+      </small>
+      {book && <LengthReport body={body} grade={book.gradeLevel} settings={settings} />}
+      {missing.length > 0 && (
+        <div role="status">以下单词还没有中文释义，请在发布前补充：{missing.join('、')}</div>
+      )}
+      <div className="fields">
+        <label>
+          故事词典（单词：中文释义）
+          <textarea
+            rows={5}
+            value={definitions}
+            placeholder="apple：苹果"
+            onChange={(e) => setDefinitions(e.target.value)}
+          />
+        </label>
+        <label>
+          扩展词（单词：联想提示）
+          <textarea
+            rows={5}
+            value={hints}
+            placeholder="apple：和 banana 一样，都是水果。"
+            onChange={(e) => setHints(e.target.value)}
+          />
+        </label>
+      </div>
+      {error && <p role="alert">{error}</p>}
+      <div className="actions">
+        <button onClick={() => submit(false)}>
+          <Save />
+          {item.published ? '下架并存为草稿' : '保存草稿'}
+        </button>
+        <button onClick={() => submit(item.published, true)}>
+          <AudioLines /> {item.published ? '更新并管理音频' : '保存草稿并配音'}
+        </button>
+        <button className="primary" onClick={() => submit(true)}>
+          <Upload />
+          {item.published ? '更新已发布故事' : '发布故事'}
+        </button>
+      </div>
+    </>
+  )
+}
+function formData(b: Book) {
+  return {
+    ...b,
+    units: b.units.map((u) => ({ ...u, words: formatWords(u.words), patterns: u.patterns.join('\n') })),
+  }
+}
+function BookEditor({
+  initial,
+  library,
+  save,
+  close,
+  fail,
+}: {
+  initial: Book
+  library: Catalog
+  save: Save
+  close: (saved?: Book) => void
+  fail: (msg: string) => void
+}) {
+  const [b, setB] = useState(() => formData(initial))
+  const [url, setUrl] = useState('')
+  const [json, setJson] = useState('')
+  const [preview, setPreview] = useState('')
+  const [loading, setLoading] = useState(false)
+  function patchUnit(i: number, patch: Partial<(typeof b.units)[number]>) {
+    setB({ ...b, units: b.units.map((u, j) => (i === j ? { ...u, ...patch } : u)) })
+  }
+  function importJson(raw: string) {
+    setPreview('')
+    fail('')
+    let value: unknown
+    try {
+      value = JSON.parse(raw.trim())
+      if (typeof value === 'string') value = JSON.parse(value)
+    } catch {
+      return fail('JSON 语法错误，请检查引号、逗号和括号。')
+    }
+    const result = bookSchema.safeParse(value)
+    if (!result.success) {
+      const field = result.error.issues[0].path.join('.')
+      return fail(field ? '请检查教材字段 ' + field : '请粘贴单册教材的 JSON 对象。')
+    }
+    const parsed = result.data
+    const existing = library.books.find((x) => label(x) === label(parsed))
+    if (existing && !confirm('已存在同册教材。载入新内容并在保存时更新该册？')) return
+    setB(formData({ ...parsed, id: existing?.id || crypto.randomUUID() }))
+    setPreview('已载入 ' + parsed.units.length + ' 个单元，尚未保存')
+  }
+  async function pull() {
+    setLoading(true)
+    setPreview('')
+    try {
+      const source = new URL(url, location.origin)
+      if (!['https:', 'http:'].includes(source.protocol)) throw new Error()
+      const res = await fetch(source, { credentials: 'omit', signal: AbortSignal.timeout(15000) })
+      if (!res.ok) throw new Error()
+      importJson(await res.text())
+    } catch {
+      fail('读取失败，请检查教材网址或跨域访问权限。')
+    } finally {
+      setLoading(false)
+    }
+  }
+  async function submit() {
+    const result = bookSchema.safeParse({
+      ...b,
+      units: b.units.map((u) => ({ ...u, words: parseWords(u.words), patterns: lines(u.patterns) })),
+    })
+    if (!result.success)
+      return fail('请检查版本、单元序号、单词释义和句式。每个单元至少需要一个词和一个句式。')
+    const book = {
+      ...result.data,
+      id: b.id,
+      units: result.data.units.sort((a, b) => a.position - b.position),
+    }
+    const books = library.books.some((v) => v.id === book.id)
+      ? library.books.map((v) => (v.id === book.id ? book : v))
+      : [...library.books, book]
+    if (await save({ ...library, books })) close(book)
+  }
+  return (
+    <div className="editor">
+      <div className="headline">
+        <h1>编辑教材</h1>
+        <button onClick={() => close()}>
+          <ArrowLeft />
+          教材列表
+        </button>
+      </div>
+      <label>
+        教材 JSON 字符串
+        <textarea
+          className="book-json"
+          value={json}
+          onChange={(e) => {
+            setJson(e.target.value)
+            setPreview('')
+            fail('')
+          }}
+          spellCheck={false}
+          rows={6}
+          placeholder='{"publisher":"示例版","gradeLevel":"三年级","term":"上册","units":[]}'
+        />
+      </label>
+      <div className="actions">
+        <button className="primary" disabled={loading || !json.trim()} onClick={() => importJson(json)}>
+          <ClipboardPaste />
+          导入 JSON
+        </button>
+        <a href="/example.json" target="_blank" rel="noopener noreferrer">
+          查看样例
+        </a>
+      </div>
+      <div className="actions">
+        <input
+          type="url"
+          placeholder="教材 JSON 网址"
+          aria-label="教材网址"
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+        />
+        <button disabled={loading || !url} onClick={() => pull()}>
+          <Download />
+          {loading ? '读取中' : '拉取教材'}
+        </button>
+      </div>
+      {preview && <small role="status">{preview}</small>}
+      <div className="fields">
+        {(
+          [
+            ['publisher', '教材版本'],
+            ['gradeLevel', '年级'],
+            ['term', '册次'],
+          ] as const
+        ).map(([key, name]) => (
+          <label key={key}>
+            {name}
+            <input value={b[key]} onChange={(e) => setB({ ...b, [key]: e.target.value })} />
+          </label>
+        ))}
+      </div>
+      {b.units.map((u, i) => (
+        <section className="unit-form" key={i}>
+          <div className="fields">
+            <label>
+              单元序号
+              <input
+                type="number"
+                min={1}
+                value={u.position || ''}
+                onChange={(e) => patchUnit(i, { position: Number(e.target.value) })}
+              />
+            </label>
+            <label>
+              单元名称
+              <input value={u.title} onChange={(e) => patchUnit(i, { title: e.target.value })} />
+            </label>
+            <button
+              className="danger"
+              title="删除单元"
+              onClick={() => setB({ ...b, units: b.units.filter((_, j) => j !== i) })}
+            >
+              <Trash2 />
+            </button>
+          </div>
+          <div className="fields">
+            <label>
+              单词（每行一个，单词：中文释义）
+              <textarea
+                rows={4}
+                placeholder="banana：香蕉"
+                value={u.words}
+                onChange={(e) => patchUnit(i, { words: e.target.value })}
+              />
+            </label>
+            <label>
+              句式（每行一个）
+              <textarea
+                rows={4}
+                placeholder="I like ..."
+                value={u.patterns}
+                onChange={(e) => patchUnit(i, { patterns: e.target.value })}
+              />
+            </label>
+          </div>
+        </section>
+      ))}
+      <div className="actions">
+        <button
+          onClick={() =>
+            setB({
+              ...b,
+              units: [
+                ...b.units,
+                {
+                  position: Math.max(0, ...b.units.map((u) => u.position)) + 1,
+                  title: '',
+                  words: '',
+                  patterns: '',
+                },
+              ],
+            })
+          }
+        >
+          <Plus />
+          添加单元
+        </button>
+        <button className="primary" disabled={loading} onClick={submit}>
+          <Save />
+          保存教材
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function FirstUnit({
+  book,
+  submit,
+}: {
+  book: Book
+  submit: (u: Book['units'][number]) => Promise<void>
+}) {
+  const [open, setOpen] = useState(false)
+  const [error, setError] = useState('')
+  return (
+    <section className="unit-form">
+      <strong>{label(book)} 暂无单元</strong>
+      {!open ? (
+        <button className="primary" onClick={() => setOpen(true)}>
+          <Plus />
+          添加首个单元
+        </button>
+      ) : (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            const form = new FormData(e.currentTarget)
+            const parsed = unitSchema.safeParse({
+              position: Number(form.get('position')),
+              title: form.get('title'),
+              words: parseWords(String(form.get('words'))),
+              patterns: lines(String(form.get('patterns'))),
+            })
+            if (!parsed.success) return setError('请补全单元名称、单词释义和句式')
+            setError('')
+            void submit(parsed.data)
+          }}
+        >
+          <div className="fields">
+            <label>
+              单元序号
+              <input name="position" type="number" min={1} max={999} required defaultValue={1} />
+            </label>
+            <label>
+              单元名称
+              <input name="title" required />
+            </label>
+          </div>
+          <div className="fields">
+            <label>
+              单词（每行一个，单词：中文释义）
+              <textarea name="words" required rows={4} placeholder="banana：香蕉" />
+            </label>
+            <label>
+              句式（每行一个）
+              <textarea name="patterns" required rows={4} placeholder="I like ..." />
+            </label>
+          </div>
+          {error && <p role="alert">{error}</p>}
+          <div className="actions">
+            <button type="submit" className="primary">
+              <Save />
+              保存单元
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
+  )
+}

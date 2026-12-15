@@ -1,88 +1,284 @@
-/**
- * The bookshelf: the first screen the child sees.
- *
- * It shows how many stories have been read, offers the story that was left
- * unfinished, and lays every story out under the textbook it comes from.
- */
-
-import { Picture } from '../components/Picture'
-import { volumes } from '../content/library'
+import { useState } from 'react'
+import {
+  Heart,
+  Search,
+  Headphones,
+  BookOpen,
+  LibraryBig,
+  Settings,
+  ChevronDown,
+  Star,
+  ArrowRight,
+  Check,
+  BookMarked,
+} from 'lucide-react'
+import { type Story } from '../types'
+import { label, type Book } from '../catalog'
 import { finishedCount, pageReached, storyInProgress, type Progress } from '../progress/progress'
-import type { Story } from '../types'
+import { Cover } from '../components/Cover'
 
-export interface BookshelfProps {
+interface Selection {
+  bookId: string
+  position: number
+  filter: string
+  query: string
+}
+interface Props {
+  selection?: Selection
+  remember?: (s: Selection) => void
   stories: Story[]
   progress: Progress
-  onOpen(storyId: string): void
+  onOpen(id: string): void
+  onListen(id: string): void
+  books: Book[]
+  tab: string
+  navigate(tab: string): void
 }
-
-/**
- * The card that offers the story the child was reading: where they got to,
- * and a button to carry on from there.
- */
-function KeepReading({
-  story,
+export function Bookshelf({
+  stories,
   progress,
   onOpen,
-}: {
-  story: Story
-  progress: Progress
-  onOpen(storyId: string): void
-}) {
-  const total = story.pages.length
-  // The stored page can point past the last page, if the story was longer
-  // before, so it is clamped to the pages this story has now.
-  const page = Math.min(pageReached(progress, story.id) + 1, Math.max(total, 1))
-
+  onListen,
+  books,
+  tab,
+  navigate,
+  selection,
+  remember,
+}: Props) {
+  const [query, setQuery] = useState(selection?.query ?? '')
+  const [filter, setFilter] = useState(selection?.filter ?? '全部故事')
+  const [bookId, setBook] = useState(selection?.bookId ?? '')
+  const [position, setPosition] = useState(selection?.position ?? 0)
+  const [likes, setLikes] = useState<string[]>(() => {
+    try {
+      const ids = JSON.parse(localStorage.getItem('likes') || '[]')
+      return Array.isArray(ids) ? ids : []
+    } catch {
+      return []
+    }
+  })
+  function open(id: string, action: (id: string) => void) {
+    remember?.({ bookId, position, filter, query })
+    action(id)
+  }
+  function like(id: string) {
+    const next = likes.includes(id) ? likes.filter((v) => v !== id) : [...likes, id]
+    setLikes(next)
+    try {
+      localStorage.setItem('likes', JSON.stringify(next))
+    } catch {
+      /* Private browsing */
+    }
+  }
+  const course = tab === 'books'
+  const liked = tab === 'likes'
+  const current = books.find((b) => b.id === bookId) ?? books[0]
+  const unit = current?.units.find((u) => u.position === position)
+  const visible = stories.filter((s) => {
+    const record = progress.stories[s.id]
+    if (
+      ![s.title, s.course.title, s.unitTitle, ...s.pages]
+        .join(' ')
+        .toLowerCase()
+        .includes(query.trim().toLowerCase())
+    )
+      return false
+    if (course)
+      return current && s.course.title === label(current) && (!unit || s.unitPosition === position)
+    if (liked) return likes.includes(s.id)
+    return (
+      filter === '全部故事' ||
+      (filter === '已读完' ? record?.finished : filter === '未读' ? !record : record && !record.finished)
+    )
+  })
+  const recent = storyInProgress(progress, stories)
+  const page = recent ? Math.min(recent.pages.length, pageReached(progress, recent.id) + 1) : 0
+  const tabs = [
+    ['shelf', '故事书架', BookOpen],
+    ['books', '同步教材', LibraryBig],
+    ['likes', '我的收藏', Heart],
+  ] as const
   return (
-    <section className="keep-reading">
-      <Picture url={story.coverUrl} alt={story.title} />
-      <div className="keep-reading-text">
-        <p className="keep-reading-title">{story.title}</p>
-        <p className="keep-reading-page">
-          读到第 {page} 页，共 {total} 页
-        </p>
-      </div>
-      <button type="button" className="keep-reading-button" onClick={() => onOpen(story.id)}>
-        继续读
-      </button>
-    </section>
-  )
-}
-
-/** One cover on the shelf: the picture, the title, and the badge for a fixture. */
-function Cover({ story, onOpen }: { story: Story; onOpen(storyId: string): void }) {
-  return (
-    <button type="button" className="cover" onClick={() => onOpen(story.id)}>
-      <Picture url={story.coverUrl} alt={story.title} />
-      <span className="cover-title">{story.title}</span>
-      {story.fixture && <span className="cover-badge">示例</span>}
-    </button>
-  )
-}
-
-export function Bookshelf({ stories, progress, onOpen }: BookshelfProps) {
-  const continuing = storyInProgress(progress, stories)
-
-  return (
-    <div className="bookshelf">
-      <header className="bookshelf-header">
-        <h1>我的书架</h1>
-        <p className="bookshelf-count">已读 {finishedCount(progress, stories)} 本</p>
-      </header>
-
-      {continuing && <KeepReading story={continuing} progress={progress} onOpen={onOpen} />}
-
-      {volumes(stories).map((volume) => (
-        <section className="volume" key={volume.course.title}>
-          <h2>{volume.course.title}</h2>
-          <div className="shelf-grid">
-            {volume.stories.map((story) => (
-              <Cover key={story.id} story={story} onOpen={onOpen} />
+    <>
+      <header className="bar">
+        <div className="wrap">
+          <a className="logo" href="#shelf">
+            <img src="/sprout.svg" alt="" />
+            小芽阅读
+          </a>
+          <nav>
+            {tabs.map(([key, title, Icon]) => (
+              <button
+                key={key}
+                className={tab === key ? 'active' : ''}
+                onClick={() => {
+                  setQuery('')
+                  setFilter('全部故事')
+                  navigate(key)
+                }}
+              >
+                <Icon size={20} />
+                {title}
+              </button>
             ))}
+          </nav>
+          <a className="admin-link" href="#admin">
+            <Settings size={18} />
+            管理中心
+          </a>
+        </div>
+      </header>
+      <main className="wrap shelf">
+        <div className="headline">
+          <div>
+            <h1>{course ? '同步教材' : liked ? '我的收藏' : '我的书架'}</h1>
+            <span className="read-count">
+              <Star size={17} fill="#ffca55" stroke="#edae28" />
+              已读 {finishedCount(progress, stories)} 本
+            </span>
           </div>
-        </section>
-      ))}
-    </div>
+          <label className="search">
+            <Search size={20} />
+            <input
+              type="search"
+              aria-label="搜索故事"
+              placeholder="搜索故事或单词"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </label>
+        </div>
+        {course && current && (
+          <section className="book-filters">
+            <label className="select">
+              <BookMarked size={18} />
+              <select
+                aria-label="教材版本"
+                value={current.id}
+                onChange={(e) => {
+                  setBook(e.target.value)
+                  setPosition(0)
+                }}
+              >
+                {books.map((b) => (
+                  <option value={b.id} key={b.id}>
+                    {label(b)}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown size={16} />
+            </label>
+            <div className="tabs">
+              {[0, ...current.units.map((u) => u.position).sort((a, b) => a - b)].map((n) => (
+                <button
+                  key={n}
+                  className={position === n ? 'active' : ''}
+                  onClick={() => setPosition(n)}
+                >
+                  {n ? 'Unit ' + n : '全部单元'}
+                </button>
+              ))}
+            </div>
+            {unit && (
+              <div className="unit-summary">
+                <b>{unit.title}</b>
+                <span>{unit.words.map((w) => w.word).join(' · ')}</span>
+                <span>{unit.patterns.join('　')}</span>
+              </div>
+            )}
+          </section>
+        )}
+        {!course && !liked && (
+          <>
+            {recent && !query && filter === '全部故事' && (
+              <div className="continue">
+                <Cover story={recent} />
+                <div>
+                  <strong>{recent.title}</strong>
+                  <small>
+                    读到第 {page} 段，共 {recent.pages.length} 段
+                  </small>
+                </div>
+                <button className="primary" onClick={() => open(recent.id, onOpen)}>
+                  继续读
+                  <ArrowRight size={17} />
+                </button>
+              </div>
+            )}
+            <div className="tabs">
+              {['全部故事', '在读', '未读', '已读完'].map((f) => (
+                <button key={f} className={filter === f ? 'active' : ''} onClick={() => setFilter(f)}>
+                  {f}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+        <div className="grid">
+          {visible.map((s) => {
+            const saved = likes.includes(s.id)
+            const record = progress.stories[s.id]
+            return (
+              <article className="story-card" key={s.id}>
+                <button className="open" aria-label={s.title} onClick={() => open(s.id, onOpen)}>
+                  <Cover story={s} />
+                  <span className="description">
+                    <strong>{s.title}</strong>
+                    <small>
+                      {s.course.publisher} {s.course.gradeLevel}
+                      {s.course.term} <i /> Unit {s.unitPosition}
+                    </small>
+                  </span>
+                </button>
+                {record && (
+                  <span className="badge">
+                    {record.finished ? (
+                      <>
+                        <Check size={14} />
+                        已读完
+                      </>
+                    ) : (
+                      '在读'
+                    )}
+                  </span>
+                )}
+                <button
+                  className="like"
+                  aria-pressed={saved}
+                  aria-label={saved ? '取消收藏' : '收藏'}
+                  title={saved ? '取消收藏' : '收藏'}
+                  onClick={() => like(s.id)}
+                >
+                  <Heart size={19} fill={saved ? 'currentColor' : 'none'} />
+                </button>
+                <button
+                  className="listen"
+                  title="听故事"
+                  aria-label="听故事"
+                  onClick={() => open(s.id, onListen)}
+                >
+                  <Headphones size={21} />
+                </button>
+              </article>
+            )
+          })}
+        </div>
+        {!visible.length && (
+          <div className="empty">
+            <BookOpen size={36} />
+            <p>{query ? '没有找到相关故事' : liked ? '还没有收藏故事' : '这里暂时没有故事'}</p>
+            <button
+              onClick={() => {
+                setQuery('')
+                setFilter('全部故事')
+                navigate('shelf')
+              }}
+            >
+              查看全部故事
+            </button>
+          </div>
+        )}
+      </main>
+    </>
   )
 }

@@ -205,3 +205,15 @@ test('an ended from a clip another player started does not move this player on',
   expect(first.result.current.playing).toBe(true)
   expect(audio.src).toBe('page-3.mp3')
 })
+
+test('paragraph loop returns to its own start and stops on pause', async () => {
+  const audio = createFakeAudio()
+  const { result } = renderHook(() => usePlayer(audio))
+  result.current.play({ url: 'story.mp3', from: 2, to: 3, loop: true })
+  audio.setTime(3.02)
+  await waitFor(() => expect(audio.currentTime).toBe(2))
+  expect(result.current.playing).toBe(true)
+  result.current.pause()
+  audio.finish()
+  expect(audio.paused).toBe(true)
+})

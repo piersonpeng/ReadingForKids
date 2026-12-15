@@ -1,0 +1,113 @@
+import { audioWriter, serveAudio, cleanTracks, preserveTracks } from './audio.ts'
+import { progressApi } from './progress.ts'
+import { readFileSync, existsSync, writeFileSync, renameSync, mkdirSync } from 'node:fs'
+import { resolve, dirname } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import type { Connect } from 'vite'
+import { z } from 'zod'
+import { catalogSchema, checkCatalog, seed, type Catalog } from '../src/catalog.ts'
+import { generate } from './generate.ts'
+
+export function api(
+  env: Record<string, string>,
+  file = resolve('../.reading/catalog.json'),
+): Connect.NextHandleFunction {
+  const read = () =>
+    existsSync(file) ? checkCatalog(catalogSchema.parse(JSON.parse(readFileSync(file, 'utf8')))) : seed
+  const dir = resolve(dirname(file), 'audio')
+  function commit(previous: Catalog, updated: Catalog) {
+    mkdirSync(dirname(file), { recursive: true })
+    const tmp = file + '.' + randomUUID()
+    writeFileSync(tmp, JSON.stringify(updated, null, 2), { mode: 0o600 })
+    renameSync(tmp, file)
+    cleanTracks(dir, previous, updated)
+  }
+  const writeAudio = audioWriter(dir, env, read, commit)
+  return async (req, res, next) => {
+    const path = req.url?.split('?')[0]
+    if (!path?.startsWith('/api/')) return next()
+    function send(status: number, data: unknown) {
+      res.writeHead(status, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+      })
+      res.end(JSON.stringify(data))
+    }
+    try {
+      if (path === '/api/progress')
+        return await progressApi(req, res, resolve(dirname(file), 'progress'))
+      const data = read()
+      if (req.method === 'GET' && path === '/api/library')
+        return send(200, {
+          revision: data.revision,
+          books: data.books,
+          stories: data.stories.filter((s) => s.published),
+        })
+      const local =
+        ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress || '') &&
+        /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.host || '')
+      const validOrigin =
+        req.headers['x-reading-admin'] === '1' &&
+        (!req.headers.origin || new URL(req.headers.origin).host === req.headers.host)
+      const authorized =
+        validOrigin &&
+        (env.ADMIN_TOKEN ? req.headers.authorization === 'Bearer ' + env.ADMIN_TOKEN : local)
+      if (path.startsWith('/api/audio/') && (req.method === 'GET' || req.method === 'HEAD'))
+        return serveAudio(req, res, dir, path, data, authorized, send)
+      if (!validOrigin) return send(403, { error: '管理请求来源无效' })
+      if (!authorized) return send(401, { error: '需要管理员口令，远程访问需先配置 ADMIN_TOKEN' })
+      if (
+        req.method === 'POST' &&
+        ['/api/audio/generate', '/api/audio/upload', '/api/audio/delete'].includes(path)
+      )
+        return await writeAudio(req, path, send)
+      if (req.method === 'GET' && path === '/api/admin') return send(200, data)
+      if (req.method !== 'POST' || !req.headers['content-type']?.startsWith('application/json'))
+        return send(405, { error: '请求方式错误' })
+      let body = ''
+      req.setEncoding('utf8')
+      for await (const chunk of req) {
+        body += chunk
+        if (body.length > 4000000) return send(413, { error: '内容过大' })
+      }
+      const input = JSON.parse(body)
+      if (input.revision !== data.revision) return send(409, { error: '内容已更新，请刷新页面后重试' })
+      if (path === '/api/generate') {
+        const book = data.books.find((b) => b.id === input.bookId)
+        if (!book) throw new Error('教材不存在')
+        return send(
+          200,
+          await generate(
+            book,
+            input.position,
+            z.string().max(200).parse(input.theme),
+            env,
+            data.storySettings,
+          ),
+        )
+      }
+      if (path === '/api/admin') {
+        const updated = checkCatalog(
+          catalogSchema.parse({ ...input, storySettings: input.storySettings ?? data.storySettings }),
+        )
+        if (read().revision !== updated.revision)
+          return send(409, { error: '内容已更新，请刷新页面后重试' })
+        updated.revision++
+        preserveTracks(data, updated)
+        commit(data, updated)
+        return send(200, updated)
+      }
+      send(404, { error: '未知地址' })
+    } catch (e) {
+      const msg =
+        e instanceof z.ZodError
+          ? '请检查教材、词义、句式和故事是否填写完整'
+          : e instanceof SyntaxError
+            ? '无法解析 JSON 数据'
+            : e instanceof Error && !('code' in e)
+              ? e.message
+              : '请求失败，请检查服务配置和连接'
+      send(400, { error: msg })
+    }
+  }
+}

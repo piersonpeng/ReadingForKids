@@ -12,7 +12,9 @@ async function openTheStory() {
 
 async function readToTheEnd() {
   for (let index = 0; index < realStory.pages.length; index += 1) {
-    await userEvent.click(screen.getByRole('button', { name: '下一页' }))
+    await userEvent.click(
+      screen.getByRole('button', { name: index === realStory.pages.length - 1 ? '读完了' : '下一段' }),
+    )
   }
 }
 
@@ -33,8 +35,8 @@ test('opening a story shows the reader, and the shelf then offers to keep readin
 test('resumes at the page the child reached', async () => {
   render(<App />)
   await openTheStory()
-  await userEvent.click(screen.getByRole('button', { name: '下一页' }))
-  await userEvent.click(screen.getByRole('button', { name: '下一页' }))
+  await userEvent.click(screen.getByRole('button', { name: '下一段' }))
+  await userEvent.click(screen.getByRole('button', { name: '下一段' }))
   await userEvent.click(screen.getByRole('button', { name: '返回书架' }))
   await userEvent.click(screen.getByRole('button', { name: '继续读' }))
   expect(screen.getByText('3 / 8')).toBeInTheDocument()
@@ -67,8 +69,8 @@ test('the whole story opens from the finish screen and closes back to it', async
 test('progress is still there after the app is opened again', async () => {
   const { unmount } = render(<App />)
   await openTheStory()
-  await userEvent.click(screen.getByRole('button', { name: '下一页' }))
+  await userEvent.click(screen.getByRole('button', { name: '下一段' }))
   unmount()
   render(<App />)
-  expect(screen.getByText('读到第 2 页，共 8 页')).toBeInTheDocument()
+  expect(screen.getByText('读到第 2 段，共 8 段')).toBeInTheDocument()
 })

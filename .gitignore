@@ -7,3 +7,5 @@ dist/
 .superpowers/
 .idea/
 .DS_Store
+
+.reading/

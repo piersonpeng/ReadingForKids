@@ -1,10 +1,10 @@
 /* Foundations: the paper the story is printed on, the ink, the highlight. */
 
 :root {
-  --paper: #fffdf6;
-  --ink: #2f2a25;
+  --paper: #f8faf9;
+  --ink: #213c3c;
   --highlight: #ffe08a;
-  --column-width: 420px;
+  --column-width: 740px;
 }
 
 body {
@@ -72,125 +72,14 @@ body {
   border: 2px dashed #ded4c4;
 }
 
-/* Bookshelf: the header, the card to keep reading, and the shelf of covers. */
-
-.bookshelf {
-  padding: 24px 0 48px;
-}
-
-.bookshelf-header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 20px;
-}
-
-.bookshelf-header h1 {
-  margin: 0;
-  font-size: 28px;
-}
-
-.bookshelf-count {
-  margin: 0;
-  font-size: 16px;
-  color: #6f6559;
-}
-
-/* Keep reading: the cover, where the child got to, and the button to go on. */
-
-.keep-reading {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 12px;
-  margin-bottom: 28px;
-  background: #fff6dd;
-  border: 2px solid var(--highlight);
-  border-radius: 16px;
-}
-
-.keep-reading .picture {
-  width: 96px;
-  flex: none;
-}
-
-.keep-reading-text {
-  flex: 1;
-}
-
-.keep-reading-title {
-  margin: 0 0 4px;
-  font-size: 20px;
-  font-weight: 700;
-}
-
-.keep-reading-page {
-  margin: 0;
-  font-size: 15px;
-  color: #6f6559;
-}
-
-.keep-reading-button {
-  font: inherit;
-  font-weight: 700;
-  color: var(--ink);
-  background: var(--highlight);
-  border: none;
-  border-radius: 999px;
-  padding: 10px 20px;
-  cursor: pointer;
-}
-
-/* One heading per volume, and the two columns of covers under it. */
-
-.volume h2 {
-  margin: 28px 0 12px;
-  font-size: 20px;
-}
-
-.shelf-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 16px;
-}
-
-.cover {
-  display: block;
-  font: inherit;
-  text-align: left;
-  color: inherit;
-  background: #fff;
-  border: 1px solid #e6ddcd;
-  border-radius: 16px;
-  padding: 10px;
-  cursor: pointer;
-}
-
-.cover-title {
-  display: block;
-  margin-top: 8px;
-  font-size: 17px;
-  font-weight: 600;
-}
-
-.cover-badge {
-  display: inline-block;
-  margin-top: 6px;
-  padding: 2px 10px;
-  background: #f2ece2;
-  color: #6f6559;
-  font-size: 13px;
-  border-radius: 999px;
-}
-
 /* Word sheet: the sheet that comes up over the page when a word is tapped. */
 
 .word-sheet-layer {
   position: fixed;
   inset: 0;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
+  padding: 16px;
   justify-content: center;
 }
 
@@ -204,11 +93,14 @@ body {
   position: relative;
   box-sizing: border-box;
   width: 100%;
-  max-width: var(--column-width);
-  padding: 24px 20px 32px;
+  max-width: 380px;
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 36px 32px 28px;
   background: var(--paper);
-  border-radius: 20px 20px 0 0;
-  box-shadow: 0 -8px 24px rgba(47, 42, 37, 0.2);
+  border-radius: 18px;
+  box-shadow: 0 14px 48px rgba(47, 42, 37, 0.2);
   text-align: center;
 }
 
@@ -288,15 +180,13 @@ body {
   white-space: nowrap;
 }
 
-/* The page itself: the picture and the sentence, which a swipe turns. */
+/* Leave vertical scrolling to the browser. */
 
 .reader-page {
   touch-action: pan-y;
 }
 
-.reader-page .story-text {
-  margin-top: 18px;
-}
+
 
 .reader-bottom {
   display: flex;

@@ -6,11 +6,13 @@ import { afterEach } from 'vitest'
 // with a "not implemented" error. The tests never need to hear anything, and
 // the player has its own tests against a fake element, so the media element
 // is quiet here and the test output stays clean.
-window.HTMLMediaElement.prototype.pause = () => {}
-window.HTMLMediaElement.prototype.play = () => Promise.resolve()
+if (typeof window !== 'undefined') {
+  window.HTMLMediaElement.prototype.pause = () => {}
+  window.HTMLMediaElement.prototype.play = () => Promise.resolve()
 
-// Vitest does not enable globals here, so Testing Library cannot clean up
-// after itself; every test starts with an empty document.
-afterEach(() => {
-  cleanup()
-})
+  // Vitest does not enable globals here, so Testing Library cannot clean up
+  // after itself; every test starts with an empty document.
+  afterEach(() => {
+    cleanup()
+  })
+}

@@ -28,7 +28,11 @@ export interface SpokenWord {
 
 /** Lower case, letters and apostrophes only. */
 export function normaliseWord(text: string): string {
-  return text.toLowerCase().replace(/[^\p{L}']/gu, '')
+  return text
+    .toLowerCase()
+    .replace(/[’‘]/g, "'")
+    .replace(/[^\p{L}'-]/gu, '')
+    .replace(/^['-]+|['-]+$/g, '')
 }
 
 /**
@@ -36,22 +40,23 @@ export function normaliseWord(text: string): string {
  * that matches the next timing takes it and moves on, any other token is left
  * without a timing.
  */
-export function layoutWords(text: string, words: PageWord[]): DisplayWord[] {
+export function layoutWords(text: string, words: PageWord[], entries: WordEntry[] = []): DisplayWord[] {
   const tokens = text.split(/\s+/).filter((token) => token.length > 0)
   const display: DisplayWord[] = []
   let next = 0
 
   for (const token of tokens) {
-    const timing = next < words.length && normaliseWord(token) === normaliseWord(words[next].text)
-      ? words[next]
-      : null
+    const timing =
+      next < words.length && normaliseWord(token) === normaliseWord(words[next].text)
+        ? words[next]
+        : null
     if (timing) next += 1
 
     display.push({
       text: token,
       start: timing ? timing.start : null,
       end: timing ? timing.end : null,
-      extension: timing ? timing.extension : false,
+      extension: timing ? timing.extension : findWordEntry(entries, token)?.kind === 'extension',
     })
   }
 

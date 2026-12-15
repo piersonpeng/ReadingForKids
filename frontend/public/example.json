@@ -1,0 +1,61 @@
+{
+  "publisher": "示例版",
+  "gradeLevel": "三年级",
+  "term": "上册",
+  "units": [
+    {
+      "position": 1,
+      "title": "Friends",
+      "words": [
+        {
+          "word": "friend",
+          "meaningZh": "朋友"
+        },
+        {
+          "word": "hello",
+          "meaningZh": "你好"
+        }
+      ],
+      "patterns": [
+        "Hello, ...!",
+        "My name is ..."
+      ]
+    },
+    {
+      "position": 2,
+      "title": "Colors",
+      "words": [
+        {
+          "word": "blue",
+          "meaningZh": "蓝色"
+        },
+        {
+          "word": "yellow",
+          "meaningZh": "黄色"
+        }
+      ],
+      "patterns": [
+        "I see ...",
+        "It is ..."
+      ]
+    },
+    {
+      "position": 3,
+      "title": "Fruit",
+      "words": [
+        {
+          "word": "banana",
+          "meaningZh": "香蕉"
+        },
+        {
+          "word": "sweet",
+          "meaningZh": "甜的"
+        }
+      ],
+      "patterns": [
+        "I like ...",
+        "Do you like ...?"
+      ]
+    }
+  ]
+}

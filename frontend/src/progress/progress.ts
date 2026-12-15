@@ -1,8 +1,7 @@
 /**
  * What the child has opened, how far they got and what they finished.
  *
- * The progress lives on the device only, in local storage, under one key.
- * There is no account and no sign-in: one child, one device.
+ * Local storage caches the same anonymous reader's server progress.
  */
 
 import type { Story } from '../types'
@@ -35,8 +34,13 @@ function isStoryProgress(value: unknown): value is StoryProgress {
   return (
     isRecord(value) &&
     typeof value.lastPage === 'number' &&
+    Number.isSafeInteger(value.lastPage) &&
+    value.lastPage >= 0 &&
+    value.lastPage <= 9999 &&
     typeof value.finished === 'boolean' &&
-    typeof value.lastOpenedAt === 'number'
+    typeof value.lastOpenedAt === 'number' &&
+    Number.isSafeInteger(value.lastOpenedAt) &&
+    value.lastOpenedAt >= 0
   )
 }
 
@@ -165,4 +169,18 @@ export function storyInProgress(progress: Progress, library: Story[]): Story | n
   }
 
   return best
+}
+
+export function mergeProgress(current: Progress, incoming: Progress): Progress {
+  const stories = { ...current.stories }
+  for (const [id, record] of Object.entries(incoming.stories)) {
+    if (!/^[a-z0-9_-]{1,80}$/i.test(id) || id in Object.prototype) continue
+    const prior = recordFor(current, id)
+    stories[id] = {
+      lastPage: Math.max(prior.lastPage, record.lastPage),
+      finished: prior.finished || record.finished,
+      lastOpenedAt: Math.max(prior.lastOpenedAt, record.lastOpenedAt),
+    }
+  }
+  return { stories }
 }

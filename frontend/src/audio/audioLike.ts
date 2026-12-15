@@ -5,6 +5,7 @@
  */
 export interface AudioLike {
   src: string
+  playbackRate?: number
   currentTime: number
   paused: boolean
   play(): Promise<void>

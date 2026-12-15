@@ -1,0 +1,204 @@
+import { trackSchema } from './narration.ts'
+import { settingsSchema } from './storySettings.ts'
+import { z } from 'zod'
+import { fixtureStories } from './content/fixtureStories.ts'
+import manifest from '../../sample-content/manifest.json' with { type: 'json' }
+
+const name = z.string().trim().min(1).max(160)
+const id = z.string().regex(/^[a-z0-9_-]{1,80}$/i)
+const vocab = z.object({ word: name, meaningZh: name })
+export const unitSchema = z.object({
+  position: z.number().int().positive().max(999),
+  title: name,
+  words: z.array(vocab).min(1).max(200),
+  patterns: z.array(name).min(1).max(50),
+})
+export const bookSchema = z.object({
+  publisher: name,
+  gradeLevel: name,
+  term: name,
+  units: z.array(unitSchema).max(100),
+})
+const definition = vocab.extend({
+  phonetic: z.string().max(80).default(''),
+  hintZh: name.nullable().default(null),
+  kind: z.enum(['extension', 'glue', 'studied', 'name']).default('glue'),
+})
+export const storySchema = z.object({
+  id,
+  bookId: id,
+  position: z.number().int().positive(),
+  title: name,
+  pages: z.array(z.string().trim().min(1).max(600)).min(1).max(100),
+  words: z.array(definition).max(1500),
+  published: z.boolean(),
+  tracks: z.array(trackSchema).max(2).optional(),
+})
+export const catalogSchema = z.object({
+  storySettings: settingsSchema.optional(),
+  revision: z.number().int().nonnegative(),
+  books: z.array(bookSchema.extend({ id })).max(500),
+  stories: z.array(storySchema).max(2000),
+})
+export type Book = z.infer<typeof catalogSchema>['books'][number]
+export type Unit = z.infer<typeof unitSchema>
+export type Item = z.infer<typeof storySchema>
+export type Catalog = z.infer<typeof catalogSchema>
+export const label = (book: Omit<Book, 'id' | 'units'>) =>
+  [book.publisher, book.gradeLevel, book.term].join(' ')
+export const lines = (s: string) =>
+  s
+    .split(/\r?\n/)
+    .map((v) => v.trim())
+    .filter(Boolean)
+export function parseWords(s: string) {
+  return lines(s).map((line) => {
+    const [word, ...meaning] = line.split(/\s*[:：=]\s*|\t/)
+    return { word, meaningZh: meaning.join('；') }
+  })
+}
+export function checkCatalog(data: Catalog) {
+  const unique = (values: (string | number)[], what: string) => {
+    if (new Set(values).size !== values.length) throw new Error(what + '重复')
+  }
+  unique(
+    data.books.map((b) => b.id),
+    '教材编号',
+  )
+  unique(data.books.map(label), '教材版本、年级和册次')
+  unique(
+    data.stories.map((s) => s.id),
+    '故事编号',
+  )
+  for (const b of data.books) {
+    unique(
+      b.units.map((u) => u.position),
+      '单元序号',
+    )
+    for (const u of b.units)
+      unique(
+        u.words.map((w) => w.word.toLowerCase()),
+        'Unit ' + u.position + ' 的单词',
+      )
+  }
+  for (const s of data.stories) {
+    if (!data.books.find((b) => b.id === s.bookId)?.units.some((u) => u.position === s.position))
+      throw new Error('请先移动或删除关联的故事，再移除该单元或教材')
+  }
+  return data
+}
+function unit(position: number, title: string, words: string, ...patterns: string[]) {
+  return { position, title, words: parseWords(words.replaceAll('|', '\n')), patterns }
+}
+export const seed: Catalog = checkCatalog(
+  catalogSchema.parse({
+    revision: 0,
+    books: [
+      {
+        id: 'pep1',
+        publisher: '人教版',
+        gradeLevel: '三年级',
+        term: '上册',
+        units: [
+          unit(
+            1,
+            'Good night',
+            'blue:蓝色|red:红色|teeth:牙齿|night:夜晚|good:好的',
+            'I have a ...',
+            'It is ...',
+          ),
+          unit(
+            2,
+            'My world',
+            'bag:书包|book:书|school:学校|zoo:动物园|monkey:猴子|big:大的',
+            'I see ...',
+            'I like ...',
+          ),
+          unit(
+            3,
+            'A rainy day',
+            'rainy:下雨的|boots:雨靴|dog:狗|water:水|milk:牛奶|home:家',
+            'I put on ...',
+            'We drink ...',
+          ),
+        ],
+      },
+      {
+        id: 'pep2',
+        publisher: '人教版',
+        gradeLevel: '三年级',
+        term: '下册',
+        units: [
+          unit(
+            1,
+            'Look around',
+            'carrot:胡萝卜|rabbit:兔子|hat:帽子|chair:椅子|orange:橙色的',
+            'Where is ...?',
+            'I find ...',
+          ),
+          unit(
+            2,
+            'Let’s play',
+            'toys:玩具|ball:球|car:汽车|share:分享|play:玩',
+            'We share ...',
+            'I have ...',
+          ),
+        ],
+      },
+      {
+        id: 'fltrp',
+        publisher: '外研版',
+        gradeLevel: '三年级',
+        term: '上册',
+        units: [
+          unit(1, 'Hello', 'hello:你好|friend:朋友|name:名字', 'Hello, ...!', 'My name is ...'),
+          unit(2, 'Colours', 'yellow:黄色的|green:绿色的|red:红色的', 'It is ...', 'I see ...'),
+          unit(3, 'Fruit time', 'banana:香蕉|fruit:水果|sweet:甜的', 'I like ...', 'Do you like ...?'),
+        ],
+      },
+    ],
+    stories: [
+      {
+        id: 'brush-your-teeth',
+        title: manifest.story.title,
+        bookId: 'pep1',
+        position: 1,
+        published: true,
+        pages: manifest.pages.map((p) => p.text),
+        words: manifest.words.map((w) => ({ ...w, meaningZh: w.meaning_zh, hintZh: w.hint_zh ?? null })),
+      },
+      ...fixtureStories.map((s) => ({
+        id: s.id,
+        title: s.title,
+        position: s.unitPosition,
+        bookId: s.course.sequence === 5 ? 'pep1' : 'pep2',
+        published: true,
+        pages: s.pages.map((p) => p.text),
+        words: [],
+      })),
+      {
+        id: 'banana',
+        title: 'A Banana for Two',
+        bookId: 'fltrp',
+        position: 3,
+        published: true,
+        pages: [
+          'Hello, my friend!',
+          'I see a yellow banana.',
+          'Do you like fruit?',
+          'I like bananas and apples.',
+          'We share a sweet banana.',
+        ],
+        words: [
+          {
+            word: 'apples',
+            meaningZh: '苹果（复数）',
+            phonetic: '/ˈæpəlz/',
+            kind: 'extension',
+            hintZh: 'banana 是香蕉，apple 是苹果，都是水果。',
+          },
+        ],
+      },
+    ],
+  }),
+)
