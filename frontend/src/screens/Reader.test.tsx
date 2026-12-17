@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, test, vi } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import { realStory } from '../content/realStory'
 import type { Story } from '../types'
 import { createFakeAudio } from '../test/fakeAudio'
@@ -10,10 +10,24 @@ const noop = () => {}
 const firstParagraph = () =>
   within(screen.getByTestId('reader-page').querySelector<HTMLElement>('[data-paragraph="0"]')!)
 
-function swipe(distanceX: number, distanceY = 0) {
-  const area = screen.getByTestId('reader-page')
-  fireEvent.pointerDown(area, { clientX: 200, clientY: 200 })
-  fireEvent.pointerUp(area, { clientX: 200 - distanceX, clientY: 200 - distanceY })
+afterEach(() => vi.unstubAllGlobals())
+
+function expectReadingPosition(paragraph: number) {
+  const progress = screen.getByRole('progressbar', { name: '阅读进度' })
+  expect(progress).toHaveAttribute('value', String(paragraph))
+  expect(progress).toHaveAttribute('max', '8')
+  expect(progress).toHaveAttribute('aria-valuetext', `第 ${paragraph} 段，共 8 段`)
+}
+
+function scrollToParagraph(index: number) {
+  const line = window.innerHeight * 0.44
+  const paragraphs = screen.getByTestId('reader-page').querySelectorAll('[data-paragraph]')
+  paragraphs.forEach((paragraph, i) => {
+    const y = line - 25 + (i - index) * 60
+    paragraph.getBoundingClientRect = () => new DOMRect(0, y, 450, 50)
+  })
+  vi.stubGlobal('scrollY', (index + 1) * 60)
+  fireEvent.scroll(window)
 }
 
 test('opens on the page it was given', () => {
@@ -29,7 +43,7 @@ test('opens on the page it was given', () => {
   )
   expect(screen.getByTestId('reader-page').querySelectorAll('img')).toHaveLength(2)
   expect(screen.getByTestId('reader-page').querySelectorAll('.passage')).toHaveLength(8)
-  expect(screen.getByText('4 / 8')).toBeInTheDocument()
+  expectReadingPosition(4)
   expect(screen.getByTestId('reader-page')).toHaveTextContent('Mom buys a red toothbrush.')
 })
 
@@ -45,7 +59,7 @@ test('plays the page and marks the word being read', async () => {
       audio={audio}
     />,
   )
-  await userEvent.click(screen.getByRole('button', { name: '朗读第 1 段' }))
+  await userEvent.click(screen.getByRole('button', { name: '播放当前句' }))
   expect(audio.src).toBe(realStory.pages[0].audioUrl)
   audio.setTime(realStory.pages[0].words[2].start + 0.05)
   await waitFor(() =>
@@ -53,8 +67,25 @@ test('plays the page and marks the word being read', async () => {
   )
 })
 
-test('turns the page and reports it', async () => {
+test('plays the current paragraph after scrolling and can pause it from the footer', async () => {
+  const audio = createFakeAudio()
+  render(
+    <Reader story={realStory} initialPage={0} onPageChange={noop}
+      onFinish={noop} onExit={noop} audio={audio} />,
+  )
+  scrollToParagraph(3)
+  expect(audio.playCount).toBe(0)
+  await userEvent.click(screen.getByRole('button', { name: '播放当前句' }))
+  expect(audio.src).toBe(realStory.pages[3].audioUrl)
+  expect(audio.paused).toBe(false)
+  await userEvent.click(screen.getByRole('button', { name: '暂停当前句' }))
+  expect(audio.paused).toBe(true)
+  expectReadingPosition(4)
+})
+
+test('plays the next paragraph immediately and goes back without playing', async () => {
   const onPageChange = vi.fn()
+  const audio = createFakeAudio()
   render(
     <Reader
       story={realStory}
@@ -62,12 +93,79 @@ test('turns the page and reports it', async () => {
       onPageChange={onPageChange}
       onFinish={noop}
       onExit={noop}
-      audio={createFakeAudio()}
+      audio={audio}
     />,
   )
+  await userEvent.click(screen.getByRole('button', { name: '播放当前句' }))
+  expect(audio.src).toBe(realStory.pages[0].audioUrl)
   await userEvent.click(screen.getByRole('button', { name: '下一段' }))
-  expect(screen.getByText('2 / 8')).toBeInTheDocument()
+  expectReadingPosition(2)
   expect(onPageChange).toHaveBeenCalledWith(1)
+  expect(audio.src).toBe(realStory.pages[1].audioUrl)
+  expect(audio.playCount).toBe(2)
+  expect(audio.paused).toBe(false)
+  expect(screen.getByRole('button', { name: '暂停当前句' })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: '上一段' }))
+  expectReadingPosition(1)
+  expect(onPageChange).toHaveBeenLastCalledWith(0)
+  expect(audio.paused).toBe(true)
+  expect(audio.playCount).toBe(2)
+})
+
+test('next plays only the destination span when the story shares one recording', async () => {
+  const audio = createFakeAudio()
+  const story = {
+    ...realStory,
+    pages: realStory.pages.map((p, i) => ({ ...p, audioUrl: '/story.mp3', from: i * 4, to: i * 4 + 3 })),
+  }
+  render(
+    <Reader story={story} initialPage={0} onPageChange={noop}
+      onFinish={noop} onExit={noop} audio={audio} />,
+  )
+  await userEvent.click(screen.getByRole('button', { name: '下一段' }))
+  expect(audio.src).toBe('/story.mp3')
+  expect(audio.currentTime).toBe(4)
+  audio.setTime(7)
+  await waitFor(() => expect(audio.paused).toBe(true))
+  expect(audio.playCount).toBe(1)
+  expectReadingPosition(2)
+})
+
+test('translations stay with the selected paragraph when paused or finished', async () => {
+  const audio = createFakeAudio()
+  const first = '第一段译文'
+  const second = '第二段译文'
+  const third = '第三段译文'
+  const story = {
+    ...realStory,
+    pages: realStory.pages.map((page, i) => ({ ...page, translationZh: [first, second, third][i] })),
+  }
+  const user = userEvent.setup()
+  render(
+    <Reader story={story} initialPage={0} onPageChange={noop}
+      onFinish={noop} onExit={noop} audio={audio} />,
+  )
+  const toggle = screen.getByRole('switch', { name: '中文翻译' })
+  expect(toggle).not.toBeChecked()
+  await user.click(screen.getByRole('button', { name: '播放当前句' }))
+  expect(screen.queryByText(first)).not.toBeInTheDocument()
+  await user.click(toggle)
+  expect(toggle).toBeChecked()
+  expect(firstParagraph().getByText(first)).toBeInTheDocument()
+  expect(screen.queryByText(second)).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: '下一段' }))
+  expect(screen.queryByText(first)).not.toBeInTheDocument()
+  expect(screen.getByText(second)).toBeInTheDocument()
+  act(() => audio.finish())
+  expect(screen.getByText(second)).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: '播放当前句' }))
+  await user.click(screen.getByRole('button', { name: '暂停当前句' }))
+  expect(screen.getByText(second)).toBeInTheDocument()
+  await user.click(toggle)
+  expect(screen.queryByText(second)).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: '下一段' }))
+  expect(screen.queryByText(third)).not.toBeInTheDocument()
+  expect(audio.src).toBe(story.pages[2].audioUrl)
 })
 
 test('does not turn back past the first page', async () => {
@@ -83,13 +181,13 @@ test('does not turn back past the first page', async () => {
     />,
   )
   await userEvent.click(screen.getByRole('button', { name: '上一段' }))
-  swipe(-120)
-  expect(screen.getByText('1 / 8')).toBeInTheDocument()
+  expectReadingPosition(1)
   expect(onPageChange).not.toHaveBeenCalled()
 })
 
 test('finishes after the last page', async () => {
   const onFinish = vi.fn()
+  const audio = createFakeAudio()
   render(
     <Reader
       story={realStory}
@@ -97,15 +195,18 @@ test('finishes after the last page', async () => {
       onPageChange={noop}
       onFinish={onFinish}
       onExit={noop}
-      audio={createFakeAudio()}
+      audio={audio}
     />,
   )
+  await userEvent.click(screen.getByRole('button', { name: '播放当前句' }))
   await userEvent.click(screen.getByRole('button', { name: '读完了' }))
   expect(onFinish).toHaveBeenCalledOnce()
-  expect(screen.getByText('8 / 8')).toBeInTheDocument()
+  expect(audio.paused).toBe(true)
+  expect(audio.playCount).toBe(1)
+  expectReadingPosition(8)
 })
 
-test('a swipe turns the page, a short or diagonal drag does not', () => {
+test('scrolling updates the reading position in both directions', () => {
   const onPageChange = vi.fn()
   render(
     <Reader
@@ -117,14 +218,16 @@ test('a swipe turns the page, a short or diagonal drag does not', () => {
       audio={createFakeAudio()}
     />,
   )
-  swipe(30)
-  swipe(120, 200)
   expect(onPageChange).not.toHaveBeenCalled()
-  swipe(120)
-  expect(onPageChange).toHaveBeenCalledWith(1)
+  scrollToParagraph(3)
+  expectReadingPosition(4)
+  expect(onPageChange).toHaveBeenLastCalledWith(3)
+  scrollToParagraph(1)
+  expectReadingPosition(2)
+  expect(onPageChange).toHaveBeenLastCalledWith(1)
 })
 
-test('a drag the browser cancelled does not turn the page later', () => {
+test('dragging sideways does not change the reading position', () => {
   const onPageChange = vi.fn()
   render(
     <Reader
@@ -138,10 +241,35 @@ test('a drag the browser cancelled does not turn the page later', () => {
   )
   const area = screen.getByTestId('reader-page')
   fireEvent.pointerDown(area, { clientX: 200, clientY: 200 })
-  fireEvent.pointerCancel(area)
   fireEvent.pointerUp(area, { clientX: 80, clientY: 200 })
   expect(onPageChange).not.toHaveBeenCalled()
-  expect(screen.getByText('1 / 8')).toBeInTheDocument()
+  expectReadingPosition(1)
+})
+
+test('scrolling keeps the audio controls and word highlights on the paragraph being played', async () => {
+  const audio = createFakeAudio()
+  render(
+    <Reader
+      story={realStory}
+      initialPage={0}
+      onPageChange={noop}
+      onFinish={noop}
+      onExit={noop}
+      audio={audio}
+    />,
+  )
+  await userEvent.click(screen.getByRole('button', { name: '播放当前句' }))
+  scrollToParagraph(3)
+  expectReadingPosition(4)
+  expect(screen.getByRole('button', { name: '暂停朗读' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '朗读第 1 段' })).not.toBeInTheDocument()
+  audio.setTime(realStory.pages[0].words[2].start + 0.05)
+  await waitFor(() =>
+    expect(firstParagraph().getByRole('button', { name: 'a' })).toHaveAttribute('aria-current', 'true'),
+  )
+  await userEvent.click(screen.getByRole('button', { name: '暂停朗读' }))
+  expect(audio.paused).toBe(true)
+  expectReadingPosition(4)
 })
 
 test('words remain tappable without a recording or a browser voice', () => {
@@ -161,7 +289,8 @@ test('words remain tappable without a recording or a browser voice', () => {
       audio={createFakeAudio()}
     />,
   )
-  expect(screen.getByRole('button', { name: '朗读第 2 段' })).toBeDisabled()
+  expect(screen.queryByRole('button', { name: '朗读第 2 段' })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '播放当前句' })).toBeDisabled()
   expect(screen.getAllByRole('button', { name: 'Tom' })[1]).toBeInTheDocument()
 })
 
@@ -177,9 +306,9 @@ test('tapping a word stops the page and opens its meaning', async () => {
       audio={audio}
     />,
   )
-  await userEvent.click(screen.getByRole('button', { name: '朗读第 1 段' }))
+  await userEvent.click(screen.getByRole('button', { name: '播放当前句' }))
   await userEvent.click(firstParagraph().getByRole('button', { name: 'toothbrush' }))
-  expect(screen.getByRole('button', { name: '朗读第 1 段' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '播放当前句' })).toBeInTheDocument()
   expect(screen.getByRole('dialog', { name: 'toothbrush' })).toBeInTheDocument()
   expect(screen.getByText('牙刷')).toBeInTheDocument()
 })
@@ -227,5 +356,5 @@ test('opens on the last page when the page it was given is past the end', () => 
       audio={createFakeAudio()}
     />,
   )
-  expect(screen.getByText('8 / 8')).toBeInTheDocument()
+  expectReadingPosition(8)
 })

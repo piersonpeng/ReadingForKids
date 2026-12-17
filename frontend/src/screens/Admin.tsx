@@ -1,4 +1,6 @@
 import { realStory } from '../content/realStory'
+import { AudioBudget } from './AudioBudget'
+import { type Costs, totalCost, yuan } from '../audioCosts'
 import { AudioEditor } from './AudioEditor'
 import { voices } from '../narration'
 import { PromptSettings, LengthReport } from './PromptSettings'
@@ -24,6 +26,7 @@ import {
   label,
   lines,
   parseWords,
+  passageTranslations,
   bookSchema,
   unitSchema,
   seed,
@@ -37,6 +40,7 @@ async function request<T>(route: string, token: string, payload?: unknown): Prom
     method: payload ? 'POST' : 'GET',
     headers: {
       'X-Reading-Admin': '1',
+      'X-Audio-Costs': '1',
       'Content-Type': 'application/json',
       Authorization: 'Bearer ' + token,
     },
@@ -69,6 +73,8 @@ type Save = (data: Catalog) => Promise<boolean>
 
 export function Admin({ onChange }: { onChange: (data: Catalog) => void }) {
   const [token, setToken] = useState('')
+  const [costs, setCosts] = useState<Costs>()
+  const [costError, setCostError] = useState('')
   const [library, setLibrary] = useState<Catalog>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -93,7 +99,9 @@ export function Admin({ onChange }: { onChange: (data: Catalog) => void }) {
   }
   async function login(key: string) {
     try {
-      loaded(await request<Catalog>('admin', key))
+      const { costs, ...data } = await request<Catalog & { costs?: Costs }>('admin', key)
+      setCosts(costs)
+      loaded(data)
       setError('')
     } catch (e) {
       setError(message(e))
@@ -102,6 +110,18 @@ export function Admin({ onChange }: { onChange: (data: Catalog) => void }) {
   useEffect(() => {
     void login('')
   }, [])
+  async function refreshCosts() {
+    try {
+      const result = await request<Costs>('audio/costs', token)
+      if (result.entries) setCosts(result)
+      setCostError('')
+    } catch {
+      if (costs) setCostError('费用明细暂时无法更新，请刷新后核对')
+    }
+  }
+  function billingRequest<T>(action: string, payload: object) {
+    return request<T>('audio/' + action, token, { ...payload, revision: library?.revision })
+  }
   const preferred = library?.books.find((b) => b.id === selected) ?? library?.books[0]
   const listed = library?.stories.filter((s) => !selected || s.bookId === selected) ?? []
   function change(tab: string) {
@@ -120,6 +140,7 @@ export function Admin({ onChange }: { onChange: (data: Catalog) => void }) {
     try {
       const updated = await request<Catalog>('admin', token, data)
       loaded(updated)
+      if (costs && costs.drafts.length) await refreshCosts()
       if (!updated.books.some((b) => b.id === selected)) setSelected('')
       setNotice('已保存')
       return true
@@ -193,6 +214,7 @@ export function Admin({ onChange }: { onChange: (data: Catalog) => void }) {
       </header>
       <main className="wrap">
         {error && <p role="alert">{error}</p>}
+        {costError && <p role="alert">{costError}</p>}
         {notice && <p role="status">{notice}</p>}
         {!library ? (
           error ? (
@@ -283,6 +305,10 @@ export function Admin({ onChange }: { onChange: (data: Catalog) => void }) {
             ) : audioItem ? (
               <AudioEditor
                 key={audioItem.id}
+                costs={costs}
+                update={setCosts}
+                request={billingRequest}
+                refresh={refreshCosts}
                 item={audioItem}
                 token={token}
                 revision={library.revision}
@@ -376,16 +402,17 @@ export function Admin({ onChange }: { onChange: (data: Catalog) => void }) {
                           </strong>
                         </p>
                         <p>{levelFor(current.gradeLevel, library.storySettings).guidance}</p>
-                        <p>围绕一件小事展开，按情节选用最多 4 个本单元词条和 2 组句式。</p>
+                        <p>围绕一件小事展开，最多使用 4 个本单元词条。句式只作参考，不自然时可以不用。</p>
                         <p>候选词　{unit.words.map((w) => w.word).join(' · ')}</p>
-                        <p>候选句式　{unit.patterns.join('　')}</p>
+                        <p>参考句式（可选）　{unit.patterns.join('　')}</p>
                         {current?.units
                           .filter((u) => u.position < unit.position)
                           .map((u) => (
-                            <p key={u.position}>复习 Unit {u.position} · 随机抽取 1 个词和 1 个句式</p>
+                            <p key={u.position}>复习 Unit {u.position} · 随机抽取 1 个词，句式仅供参考</p>
                           ))}
                         <p>扩展词　由模型选择 1 至 3 个相关新词</p>
                         <small>若词典有遗漏，将额外调用一次模型补充缺词释义。</small>
+                        <small>若检测到明显的练习式结构，会额外调用模型润色一次并重新检查词汇，可能增加模型调用费用。</small>
                       </section>
                       <label>
                         故事主题（可选）
@@ -410,7 +437,7 @@ export function Admin({ onChange }: { onChange: (data: Catalog) => void }) {
                   <fieldset disabled={!unit} className="editor" hidden={!unit}>
                     {reviews.map((r) => (
                       <div key={r.position}>
-                        复习 Unit {r.position} · {r.word} · {r.pattern}
+                      复习 Unit {r.position} · {r.word} · 参考句式（可选）{r.pattern}
                       </div>
                     ))}
                     {story.id === 'brush-your-teeth' && (
@@ -458,6 +485,7 @@ export function Admin({ onChange }: { onChange: (data: Catalog) => void }) {
                     新建故事
                   </button>
                 </div>
+                {costs && <AudioBudget costs={costs} update={setCosts} request={billingRequest} setBusy={setBusy} />}
                 <label>
                   按教材筛选
                   <select value={selected} onChange={(e) => setSelected(e.target.value)}>
@@ -489,6 +517,7 @@ export function Admin({ onChange }: { onChange: (data: Catalog) => void }) {
                               s.pages.join('\n') === realStory.pages.map((p) => p.text).join('\n')
                             ? '内置录音'
                             : '设备朗读'}
+                        {costs && ' · 配音成本 ' + yuan(totalCost(costs.entries.filter((e) => e.storyId === s.id)).sum)}
                       </small>
                     </div>
                     <span className={s.published ? 'live' : ''}>{s.published ? '已发布' : '草稿'}</span>
@@ -550,6 +579,9 @@ function StoryEditor({
 }) {
   const [title, setTitle] = useState(item.title)
   const [body, setBody] = useState(item.pages.join('\n'))
+  const [translations, setTranslations] = useState(() =>
+    new Map(item.translations?.map(({ text, zh }) => [text, zh])),
+  )
   const [definitions, setDefinitions] = useState(formatWords(item.words))
   const [hints, setHints] = useState(
     item.words
@@ -559,7 +591,8 @@ function StoryEditor({
   )
   const [error, setError] = useState('')
   const fallback = book ? [...glossary(book, item.position, []).values()] : []
-  const missing = missingWords(lines(body), [...fallback, ...parseWords(definitions)])
+  const pages = lines(body)
+  const missing = missingWords(pages, [...fallback, ...parseWords(definitions)])
   function submit(published: boolean, openAudio = false) {
     const ext = parseWords(hints)
     const words = parseWords(definitions).map((w) => {
@@ -580,11 +613,18 @@ function StoryEditor({
       return setError('请在词典中填写扩展词的释义，并补充联想提示')
     if (
       item.tracks?.length &&
-      JSON.stringify(item.pages) !== JSON.stringify(lines(body)) &&
+      JSON.stringify(item.pages) !== JSON.stringify(pages) &&
       !confirm('正文已修改，保存后会删除原有配音和时间轴。确定保存？')
     )
       return
-    onSave({ ...item, title, pages: lines(body), words, published }, openAudio)
+    onSave({
+      ...item,
+      title,
+      pages,
+      translations: passageTranslations(pages, pages.map((text) => translations.get(text) ?? '')),
+      words,
+      published,
+    }, openAudio)
   }
   return (
     <>
@@ -601,6 +641,27 @@ function StoryEditor({
         保存后可在故事列表中点击「音频」生成或上传录音。
       </small>
       {book && <LengthReport body={body} grade={book.gradeLevel} settings={settings} />}
+      {pages.length > 0 && (
+        <details className="translation-editor">
+          <summary>中文译文 · {pages.filter((text) => translations.get(text)?.trim()).length} / {pages.length} 段</summary>
+          <p>译文可留空。修改某段英文后，请重新核对并填写该段译文。</p>
+          {pages.map((text, index) => (
+            <label key={index}>
+              第 {index + 1} 段中文译文
+              <small lang="en">{text}</small>
+              <textarea
+                rows={2}
+                maxLength={800}
+                value={translations.get(text) ?? ''}
+                onChange={(e) => {
+                  const zh = e.target.value
+                  setTranslations((previous) => new Map(previous).set(text, zh))
+                }}
+              />
+            </label>
+          ))}
+        </details>
+      )}
       {missing.length > 0 && (
         <div role="status">以下单词还没有中文释义，请在发布前补充：{missing.join('、')}</div>
       )}

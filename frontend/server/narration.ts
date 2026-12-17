@@ -1,9 +1,11 @@
+import type { AudioCosts } from './audioCosts.ts'
+import type { Item } from '../src/catalog.ts'
 import { parseBuffer } from 'music-metadata'
 import { z } from 'zod'
-import { maxAudioBytes, type Voice, type Timing } from '../src/narration.ts'
+import { maxAudioBytes, type Voice, type Timing, voicePresetSchema } from '../src/narration.ts'
 
-export async function mp3Duration(bytes: Buffer) {
-  if (bytes.length > maxAudioBytes) throw new Error('音频不能超过 16 MiB')
+export async function mp3Duration(bytes: Buffer, joined = false) {
+  if (!joined && bytes.length > maxAudioBytes) throw new Error('音频不能超过 16 MiB')
   const result = await parseBuffer(
     bytes,
     { mimeType: 'audio/mpeg' },
@@ -95,20 +97,24 @@ async function getSubtitles(link: string) {
 export async function synthesize(
   env: Record<string, string>,
   pages: string[],
-  voice: Voice,
+  voice: Voice | z.infer<typeof voicePresetSchema>,
   speed: number,
+  costs: AudioCosts,
+  story: Item,
 ) {
   const key = env.TTS_API_KEY || env.MINIMAX_API_KEY || env.minimax
   if (!key) throw new Error('请在根目录 .env 配置 TTS_API_KEY 或 MINIMAX_API_KEY 并重启服务')
   const text = pages.join('\n')
   if (text.length >= 10000) throw new Error('生成音频需要少于 10000 个字符，请缩短正文或上传 MP3')
+  const model = env.TTS_MODEL || 'speech-2.8-hd'
+  const update = costs.begin(story, 'minimax', model)
   const response = await fetch(env.TTS_URL || 'https://api.minimax.cn/v1/t2a_v2', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
     signal: AbortSignal.timeout(180000),
     redirect: 'error',
     body: JSON.stringify({
-      model: env.TTS_MODEL || 'speech-2.8-hd',
+      model,
       text,
       stream: false,
       output_format: 'hex',
@@ -116,7 +122,12 @@ export async function synthesize(
       subtitle_enable: true,
       subtitle_type: 'word',
       voice_setting: {
-        voice_id: voice === 'female' ? 'English_Graceful_Lady' : 'English_Gentle-voiced_man',
+        voice_id:
+          voice === 'female'
+            ? 'English_Graceful_Lady'
+            : voice === 'male'
+              ? 'English_Gentle-voiced_man'
+              : voice,
         speed,
         vol: 1,
         pitch: 0,
@@ -134,6 +145,12 @@ export async function synthesize(
         (result.base_resp?.status_code ?? '未知') +
         '，请检查密钥、模型和余额',
     )
+  const count = result.extra_info?.usage_characters
+  const metered = Number.isFinite(count) && count >= 0
+  update({
+    quantity: metered ? count : text.length, basis: metered ? 'provider' : 'text',
+    requestId: typeof result.trace_id === 'string' ? result.trace_id : undefined,
+  })
   const hex = result.data?.audio
   if (
     typeof hex !== 'string' ||
@@ -148,5 +165,6 @@ export async function synthesize(
   const raw = result.data.subtitle_file
     ? await getSubtitles(result.data.subtitle_file).catch(() => undefined)
     : result.data.subtitles
+  update({ completed: true })
   return { bytes, duration, times: align(pages, raw, duration) }
 }

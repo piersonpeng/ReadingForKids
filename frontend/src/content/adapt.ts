@@ -13,6 +13,10 @@ export function publishedStories(data: Catalog): Story[] {
       const used = new Set(readingWords(s.pages))
       const recorded =
         s.id === realStory.id && s.pages.join('\n') === realStory.pages.map((p) => p.text).join('\n')
+      const translations = new Map(s.translations?.map(({ text, zh }) => [text, zh]))
+      const pages = recorded
+        ? realStory.pages
+        : s.pages.map((text) => ({ text, words: [], duration: null, audioUrl: null, imageUrl: null }))
       return {
         id: s.id,
         tracks:s.tracks,
@@ -28,9 +32,7 @@ export function publishedStories(data: Catalog): Story[] {
         unitTitle: unit.title,
         unitPosition: s.position,
         coverUrl: recorded ? realStory.coverUrl : null,
-        pages: recorded
-          ? realStory.pages
-          : s.pages.map((text) => ({ text, words: [], duration: null, audioUrl: null, imageUrl: null })),
+        pages: pages.map((page) => ({ ...page, translationZh: translations.get(page.text) })),
         words: [...dictionary].filter(([key]) => used.has(key)).map(([, entry]) => entry),
       }
     })

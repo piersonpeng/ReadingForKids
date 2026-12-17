@@ -27,6 +27,7 @@ export interface PageWord {
 
 export interface Page {
   text: string
+  translationZh?: string
   imageUrl: string | null
   audioUrl: string | null
   from?: number

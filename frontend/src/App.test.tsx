@@ -27,7 +27,7 @@ test('starts on the shelf with nothing read', () => {
 test('opening a story shows the reader, and the shelf then offers to keep reading', async () => {
   render(<App />)
   await openTheStory()
-  expect(screen.getByText('1 / 8')).toBeInTheDocument()
+  expect(screen.getByRole('progressbar', { name: '阅读进度' })).toHaveAttribute('value', '1')
   await userEvent.click(screen.getByRole('button', { name: '返回书架' }))
   expect(screen.getByRole('button', { name: '继续读' })).toBeInTheDocument()
 })
@@ -39,7 +39,7 @@ test('resumes at the page the child reached', async () => {
   await userEvent.click(screen.getByRole('button', { name: '下一段' }))
   await userEvent.click(screen.getByRole('button', { name: '返回书架' }))
   await userEvent.click(screen.getByRole('button', { name: '继续读' }))
-  expect(screen.getByText('3 / 8')).toBeInTheDocument()
+  expect(screen.getByRole('progressbar', { name: '阅读进度' })).toHaveAttribute('value', '3')
 })
 
 test('finishing raises the count once, however often the story is read', async () => {
@@ -64,6 +64,25 @@ test('the whole story opens from the finish screen and closes back to it', async
   expect(screen.getByText('Brush Your Teeth · 全文')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: '关闭' }))
   expect(screen.getByRole('heading', { name: '读完啦！' })).toBeInTheDocument()
+})
+
+test('the reader plays the current passage without opening the whole story', async () => {
+  render(<App />)
+  await openTheStory()
+  expect(screen.queryByRole('button', { name: '播放全文' })).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: '播放当前句' }))
+  expect(screen.getByRole('heading', { name: 'Brush Your Teeth' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '暂停当前句' })).toBeInTheDocument()
+})
+
+test('the reader displays the saved translation for the selected passage without playing', async () => {
+  render(<App />)
+  await openTheStory()
+  await userEvent.click(screen.getByRole('switch', { name: '中文翻译' }))
+  expect(screen.getByText('汤姆有一把蓝色的牙刷。')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '播放当前句' })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: '播放当前句' }))
+  expect(screen.getByText('汤姆有一把蓝色的牙刷。')).toBeInTheDocument()
 })
 
 test('progress is still there after the app is opened again', async () => {

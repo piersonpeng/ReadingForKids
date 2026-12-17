@@ -24,15 +24,18 @@ const definition = vocab.extend({
   hintZh: name.nullable().default(null),
   kind: z.enum(['extension', 'glue', 'studied', 'name']).default('glue'),
 })
+const passage = z.string().trim().min(1).max(600)
+export const translationText = z.string().trim().min(1).max(800)
 export const storySchema = z.object({
   id,
   bookId: id,
   position: z.number().int().positive(),
   title: name,
-  pages: z.array(z.string().trim().min(1).max(600)).min(1).max(100),
+  pages: z.array(passage).min(1).max(100),
+  translations: z.array(z.object({ text: passage, zh: translationText })).max(100).optional(),
   words: z.array(definition).max(1500),
   published: z.boolean(),
-  tracks: z.array(trackSchema).max(2).optional(),
+  tracks: z.array(trackSchema).max(4).optional(),
 })
 export const catalogSchema = z.object({
   storySettings: settingsSchema.optional(),
@@ -44,6 +47,8 @@ export type Book = z.infer<typeof catalogSchema>['books'][number]
 export type Unit = z.infer<typeof unitSchema>
 export type Item = z.infer<typeof storySchema>
 export type Catalog = z.infer<typeof catalogSchema>
+export const passageTranslations = (pages: string[], chinese: string[]) =>
+  pages.flatMap((text, i) => chinese[i]?.trim() ? [{ text, zh: chinese[i].trim() }] : [])
 export const label = (book: Omit<Book, 'id' | 'units'>) =>
   [book.publisher, book.gradeLevel, book.term].join(' ')
 export const lines = (s: string) =>
@@ -165,6 +170,16 @@ export const seed: Catalog = checkCatalog(
         position: 1,
         published: true,
         pages: manifest.pages.map((p) => p.text),
+        translations: passageTranslations(manifest.pages.map((p) => p.text), [
+          '汤姆有一把蓝色的牙刷。',
+          '每天晚上，汤姆都会刷牙。',
+          '牙刷旧了。汤姆想要一把新的。',
+          '妈妈买了一把红色的牙刷。',
+          '这是给汤姆的新牙刷。',
+          '汤姆用这把红色的牙刷刷牙。',
+          '他每天晚上都用牙膏。',
+          '晚安，汤姆。',
+        ]),
         words: manifest.words.map((w) => ({ ...w, meaningZh: w.meaning_zh, hintZh: w.hint_zh ?? null })),
       },
       ...fixtureStories.map((s) => ({
@@ -174,6 +189,7 @@ export const seed: Catalog = checkCatalog(
         bookId: s.course.sequence === 5 ? 'pep1' : 'pep2',
         published: true,
         pages: s.pages.map((p) => p.text),
+        translations: s.pages.flatMap((p) => p.translationZh ? [{ text: p.text, zh: p.translationZh }] : []),
         words: [],
       })),
       {
@@ -188,6 +204,13 @@ export const seed: Catalog = checkCatalog(
           'Do you like fruit?',
           'I like bananas and apples.',
           'We share a sweet banana.',
+        ],
+        translations: [
+          { text: 'Hello, my friend!', zh: '你好，我的朋友！' },
+          { text: 'I see a yellow banana.', zh: '我看到一根黄色的香蕉。' },
+          { text: 'Do you like fruit?', zh: '你喜欢水果吗？' },
+          { text: 'I like bananas and apples.', zh: '我喜欢香蕉和苹果。' },
+          { text: 'We share a sweet banana.', zh: '我们一起吃一根甜甜的香蕉。' },
         ],
         words: [
           {

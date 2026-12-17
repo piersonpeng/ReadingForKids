@@ -1,7 +1,7 @@
-import { Headphones, Volume2, Pause, ChevronLeft, ChevronRight, Check } from 'lucide-react'
+import { Volume2, Pause, ChevronLeft, ChevronRight, Check, Repeat2 } from 'lucide-react'
 import { useSpeech } from '../audio/useSpeech'
 import { storyArt } from '../components/Cover'
-import { type PointerEvent, useMemo, useRef, useState, useEffect, Fragment } from 'react'
+import { useMemo, useRef, useState, useEffect, Fragment } from 'react'
 import type { AudioLike } from '../audio/audioLike'
 import { usePlayer } from '../audio/usePlayer'
 import { StoryText } from '../components/StoryText'
@@ -11,19 +11,14 @@ import type { Story } from '../types'
 
 export interface ReaderProps {
   story: Story
-  rate?: number
   controls?: React.ReactNode
   initialPage: number
-  onWholeStory?(): void
   onPageChange(pageIndex: number): void
   onFinish(): void
   onExit(): void
   /** The audio element of the app; a new one is made when it is not given. */
   audio?: AudioLike
 }
-
-/** How far a finger has to travel sideways before the page turns. */
-const SWIPE_DISTANCE = 60
 
 /** The word as it is written on the page, without the punctuation after it. */
 function bareWord(token: string): string {
@@ -32,16 +27,15 @@ function bareWord(token: string): string {
 
 export function Reader({
   story,
-  rate,
   controls,
   initialPage,
   onPageChange,
   onFinish,
   onExit,
   audio,
-  onWholeStory,
 }: ReaderProps) {
   const total = story.pages.length
+  const hasParagraphAudio = story.pages.some((p) => p.audioUrl)
   /**
    * The page the reader opens on. The page it is given can point past the
    * last page, if the story was longer before, so it is clamped to the pages
@@ -52,14 +46,17 @@ export function Reader({
   )
   /** The word the child tapped, the one the sheet is about. */
   const [chosen, setChosen] = useState<{ word: DisplayWord; index: number } | null>(null)
+  const [listeningIndex, setListeningIndex] = useState<number | null>(null)
   const [loop, setLoop] = useState(false)
-  const player = usePlayer(audio, undefined, rate)
+  const [showTranslation, setShowTranslation] = useState(false)
+  const player = usePlayer(audio)
   const speech = useSpeech()
   const playing = player.playing || speech.index >= 0
-  const play = player.play
+  const speakingCurrent = playing && listeningIndex === pageIndex
   const pause = () => {
     player.pause()
     speech.stop()
+    setListeningIndex(null)
   }
 
   const words = useMemo(() => story.pages.map((p) => layoutWords(p.text, p.words, story.words)), [story])
@@ -69,44 +66,54 @@ export function Reader({
   const current = useRef<HTMLDivElement>(null)
   const article = useRef<HTMLElement>(null)
   const jump = useRef(true)
+  const jumpOffset = useRef<number | null>(null)
   const latest = useRef(onPageChange)
   latest.current = onPageChange
   useEffect(() => {
     if (jump.current) {
       jump.current = false
       if (pageIndex === 0) article.current?.scrollIntoView?.({ block: 'start' })
-      else current.current?.scrollIntoView?.({ block: 'nearest' })
+      else current.current?.scrollIntoView?.({ block: 'center' })
+      jumpOffset.current = window.scrollY
     }
   }, [pageIndex])
   useEffect(() => {
-    // Only scrolling the article should advance the bookmark, never the initial layout.
-    if (playing || chosen) return
+    if (chosen) return
     function track() {
+      // A jump already selected its destination, even if the browser could not center it.
+      if (window.scrollY === jumpOffset.current) return
+      jumpOffset.current = null
       const items = article.current?.querySelectorAll<HTMLElement>('[data-paragraph]')
       if (!items?.length) return
+
       const line = window.innerHeight * 0.44
       let index = -1
+      let nearest = Infinity
       items.forEach((el, i) => {
         const rect = el.getBoundingClientRect()
-        if (rect.top <= line && rect.bottom > line) index = i
+        if (rect.bottom <= 0 || rect.top >= window.innerHeight || rect.height <= 0) return
+        const distance = Math.max(rect.top - line, line - rect.bottom, 0)
+        if (distance < nearest) {
+          index = i
+          nearest = distance
+        }
       })
-      if (index > pageIndex && window.scrollY > 0) {
+      const maxScroll = document.documentElement.scrollHeight - window.innerHeight
+      if (index >= 0 && maxScroll > 0 && window.scrollY >= maxScroll - 1) index = items.length - 1
+      if (index >= 0 && index !== pageIndex) {
         setPageIndex(index)
         latest.current(index)
       }
     }
     window.addEventListener('scroll', track, { passive: true })
     return () => window.removeEventListener('scroll', track)
-  }, [playing, chosen, pageIndex])
+  }, [chosen, pageIndex])
 
-  /** Where the finger went down, so the drag can be read as a swipe. */
-  const dragStart = useRef<{ x: number; y: number } | null>(null)
-
-  const turnTo = (index: number) => {
-    pause()
+  const turnTo = (index: number, autoPlay = false) => {
     jump.current = true
-    setPageIndex(index)
-    onPageChange(index)
+    select(index)
+    if (autoPlay) startListening(index)
+    else pause()
   }
 
   const goBack = () => {
@@ -116,49 +123,33 @@ export function Reader({
 
   const goForward = () => {
     if (pageIndex >= total - 1) {
+      pause()
       onFinish()
       return
     }
-    turnTo(pageIndex + 1)
-  }
-
-  const handlePointerDown = (event: PointerEvent) => {
-    dragStart.current = { x: event.clientX, y: event.clientY }
-  }
-
-  /** The browser took the gesture for itself, so there is no drag to read. */
-  const handlePointerCancel = () => {
-    dragStart.current = null
-  }
-
-  /** A drag that is mostly sideways turns the page. */
-  const handlePointerUp = (event: PointerEvent) => {
-    const start = dragStart.current
-    dragStart.current = null
-    if (!start) return
-
-    const dx = event.clientX - start.x
-    const dy = event.clientY - start.y
-    if (Math.abs(dx) <= SWIPE_DISTANCE || Math.abs(dx) <= Math.abs(dy)) return
-
-    if (dx < 0) goForward()
-    else goBack()
+    turnTo(pageIndex + 1, true)
   }
 
   function select(i: number) {
     if (i === pageIndex) return
-    pause()
     setPageIndex(i)
     onPageChange(i)
   }
   function listen(i: number) {
-    if (playing && i === pageIndex) {
+    if (playing && i === listeningIndex) {
       pause()
       return
     }
     select(i)
+    startListening(i)
+  }
+
+  function startListening(i: number) {
+    pause()
     const p = story.pages[i]
-    if (p.audioUrl) play({ url: p.audioUrl, from: p.from, to: p.to, loop })
+    if (!p || (!p.audioUrl && !speech.supported)) return
+    setListeningIndex(i)
+    if (p.audioUrl) player.play({ url: p.audioUrl, from: p.from, to: p.to, loop })
     else speech.say([p.text])
   }
   const clip = useMemo(() => {
@@ -174,33 +165,32 @@ export function Reader({
           返回书架
         </button>
         <h1 className="reader-title">{story.title}</h1>
-        <p className="reader-count">
-          {total === 0 ? 0 : pageIndex + 1} / {total}
-        </p>
-      </header>
-
-      <article
-        className="reader-page"
-        ref={article}
-        data-testid="reader-page"
-        onPointerDown={handlePointerDown}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerCancel}
-      >
-        {controls}
-        {story.recording && story.pages.some((p) => p.audioUrl) && (
-          <div className="narration-controls">
+        {total > 0 && (
+          <div className="reader-progress-row">
+            <progress
+              className="reader-progress"
+              aria-label="阅读进度"
+              aria-valuetext={`第 ${pageIndex + 1} 段，共 ${total} 段`}
+              value={pageIndex + 1}
+              max={total}
+            />
+            <span className="reader-count" aria-hidden="true">
+              第 {pageIndex + 1} 段 · 共 {total} 段
+            </span>
             <button
-              aria-pressed={loop}
-              onClick={() => {
-                pause()
-                setLoop(!loop)
-              }}
+              type="button"
+              className="reader-translation-switch"
+              role="switch"
+              aria-checked={showTranslation}
+              onClick={() => setShowTranslation((shown) => !shown)}
             >
-              单段循环{loop ? '已开启' : ''}
+              中文翻译 <span aria-hidden="true">{showTranslation ? '开' : '关'}</span>
             </button>
           </div>
         )}
+      </header>
+
+      <article className="reader-page" ref={article} data-testid="reader-page">
         {first && (
           <img
             className="illustration"
@@ -212,7 +202,7 @@ export function Reader({
         )}
         {story.pages.map((p, i) => {
           const active = pageIndex === i
-          const speaking = playing && active
+          const speaking = playing && i === listeningIndex
           return (
             <Fragment key={i}>
               {i === Math.ceil(total / 2) && second?.imageUrl && (
@@ -231,25 +221,23 @@ export function Reader({
                 ref={active ? current : null}
                 aria-current={active ? 'step' : undefined}
               >
-                <button
-                  className="paragraph-play"
-                  title={(speaking ? '暂停' : '朗读') + '第 ' + (i + 1) + ' 段'}
-                  aria-label={(speaking ? '暂停' : '朗读') + '第 ' + (i + 1) + ' 段'}
-                  onClick={() => listen(i)}
-                  disabled={!p.audioUrl && !speech.supported}
-                >
-                  {speaking ? <Pause size={18} /> : <Volume2 size={18} />}
-                </button>
-                <StoryText
-                  text={p.text}
-                  words={words[i]}
-                  activeIndex={speaking ? wordIndexAt(words[i], player.currentTime) : -1}
-                  onWordTap={(word) => {
-                    pause()
-                    select(i)
-                    setChosen({ word, index: i })
-                  }}
-                />
+                <div className="passage-content">
+                  <StoryText
+                    text={p.text}
+                    words={words[i]}
+                    activeIndex={speaking ? wordIndexAt(words[i], player.currentTime) : -1}
+                    onWordTap={(word) => {
+                      pause()
+                      select(i)
+                      setChosen({ word, index: i })
+                    }}
+                  />
+                  {showTranslation && active && (
+                    <p lang="zh-Hans" className="passage-translation">
+                      {p.translationZh || '这一段暂无中文译文'}
+                    </p>
+                  )}
+                </div>
               </div>
             </Fragment>
           )
@@ -259,34 +247,44 @@ export function Reader({
       {speech.error && <p role="alert">{speech.error}</p>}
       {total > 0 && (
         <footer className="reader-bottom">
-          <button
-            className="reader-button"
-            aria-label="上一段"
-            title="上一段"
-            onClick={goBack}
-            disabled={!pageIndex}
-          >
-            <ChevronLeft size={20} />
-          </button>
-          {onWholeStory && (
-            <button className="listen-all" onClick={onWholeStory}>
-              <Headphones size={18} />
-              全文跟读
-            </button>
+          {(controls || hasParagraphAudio) && (
+            <div className="reader-audio-settings" aria-label="朗读设置">
+              {controls}
+            </div>
           )}
-          <button className="reader-button reader-play" onClick={goForward}>
-            {pageIndex === total - 1 ? (
-              <>
-                <Check size={18} />
-                读完了
-              </>
-            ) : (
-              <>
-                下一段
-                <ChevronRight size={18} />
-              </>
+          <div className="reader-navigation">
+            <button className="reader-button" onClick={goBack} disabled={!pageIndex}>
+              <ChevronLeft size={18} />
+              上一段
+            </button>
+            {hasParagraphAudio && (
+              <button
+                type="button"
+                className="reader-loop"
+                aria-label="单段循环"
+                aria-pressed={loop}
+                title={loop ? '关闭单段循环' : '开启单段循环'}
+                onClick={() => {
+                  pause()
+                  setLoop(!loop)
+                }}
+              >
+                <Repeat2 size={18} aria-hidden="true" />
+              </button>
             )}
-          </button>
+            <button
+              type="button"
+              className="reader-listen"
+              onClick={() => (playing ? pause() : listen(pageIndex))}
+              disabled={!playing && !story.pages[pageIndex]?.audioUrl && !speech.supported}
+            >
+              {playing ? <Pause size={18} /> : <Volume2 size={18} />}
+              {playing ? (speakingCurrent ? '暂停当前句' : '暂停朗读') : '播放当前句'}
+            </button>
+            <button className={`reader-button${pageIndex === total - 1 ? ' reader-play' : ''}`} onClick={goForward}>
+              {pageIndex === total - 1 ? <><Check size={18} />读完了</> : <>下一段<ChevronRight size={18} /></>}
+            </button>
+          </div>
         </footer>
       )}
 

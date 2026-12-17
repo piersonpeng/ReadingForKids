@@ -35,7 +35,7 @@ type Screen =
   | { name: 'shelf' }
   | { name: 'reader'; storyId: string }
   | { name: 'finish'; storyId: string }
-  | { name: 'whole'; storyId: string; from: 'reader' | 'finish' | 'shelf' }
+  | { name: 'whole'; storyId: string; from: 'finish' | 'shelf' }
 
 function route() {
   return ['admin', 'books', 'likes'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'shelf'
@@ -118,6 +118,7 @@ export function App({
 
   const { story, controls, rate } = useNarration(
     screen.name === 'shelf' ? null : storyById(screen.storyId),
+    { showRate: screen.name !== 'reader' },
   )
 
   function renderScreen() {
@@ -149,12 +150,10 @@ export function App({
         <Reader
           key={story.recording ?? story.id}
           controls={controls}
-          rate={rate}
           story={story}
           initialPage={pageReached(progress, story.id)}
           onPageChange={(pageIndex) => turnToPage(story.id, pageIndex)}
           onFinish={() => finishTheStory(story.id)}
-          onWholeStory={() => setScreen({ name: 'whole', storyId: story.id, from: 'reader' })}
           onExit={() => setScreen({ name: 'shelf' })}
           audio={audio}
         />
@@ -185,9 +184,7 @@ export function App({
           setScreen(
             screen.from === 'shelf'
               ? { name: 'shelf' }
-              : screen.from === 'finish'
-                ? { name: 'finish', storyId: story.id }
-                : { name: 'reader', storyId: story.id },
+              : { name: 'finish', storyId: story.id },
           )
         }
         audio={audio}

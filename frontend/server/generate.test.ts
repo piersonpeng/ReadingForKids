@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, expect, test, vi } from 'vitest'
-import { generate, plan, validateDraft } from './generate'
+import { generate, plan, storyQualityIssues, validateDraft } from './generate'
 import { storyPrompt, defaults } from '../src/storySettings'
 import { missingWords } from '../src/content/dictionary'
 import { checkCatalog, seed } from '../src/catalog'
@@ -34,11 +34,11 @@ test('draws from each earlier unit within this book, including unsorted units', 
   expect(plan(book, 3, () => 0.99).review.map((v) => v.word)).toEqual(['name', 'red'])
   expect(plan(book, 3, () => 0.99).review.map((v) => v.pattern)).toEqual(['My name is ...', 'I see ...'])
 })
-test('requires real target, review and extension coverage and a complete dictionary', () => {
+test('requires target and review words and extension coverage, while sentence patterns stay optional', () => {
   expect(validateDraft(sample, book, target, review).published).toBe(false)
   for (const pages of [
-    ['Hello, friend!', 'I like a banana.'],
-    ['Hello, friend!', 'It is yellow.', 'A banana.'],
+    ['Hello, friend!', 'I like a banana and an apple.'],
+    ['It is yellow.', 'A banana and an apple.'],
   ]) {
     expect(() => validateDraft({ ...sample, pages }, book, target, review)).toThrow(/Unit/)
   }
@@ -55,6 +55,16 @@ test('requires real target, review and extension coverage and a complete diction
     meaningZh: '你好',
     kind: 'studied',
   })
+  const optionalPatternDraft = validateDraft(
+    {
+      ...sample,
+      pages: ['Hello, friend!', 'The yellow banana is sweet.', 'I share an apple.'],
+    },
+    book,
+    { ...target, patterns: ['I have ...'] },
+    review,
+  )
+  expect(optionalPatternDraft.published).toBe(false)
 })
 test('checks the provider response before returning an unpublished draft', async () => {
   vi.spyOn(Math, 'random').mockReturnValue(0)
@@ -87,6 +97,13 @@ test('checks the provider response before returning an unpublished draft', async
   } finally {
     vi.restoreAllMocks()
   }
+})
+test('attaches aligned Chinese translations without requiring them for a valid draft', () => {
+  const pagesZh = ['你好，朋友！', '它是黄色的。', '我喜欢香蕉。', '我喜欢苹果。']
+  const translated = validateDraft({ ...sample, pagesZh }, book, target, review)
+  expect(translated.translations).toEqual(pages.map((text, i) => ({ text, zh: pagesZh[i] })))
+  const mismatched = validateDraft({ ...sample, pagesZh: pagesZh.slice(1) }, book, target, review)
+  expect(mismatched.translations).toBeUndefined()
 })
 test('rejects duplicate units and orphaned stories', () => {
   expect(() =>
@@ -171,18 +188,59 @@ test('an unavailable dictionary repair preserves the draft for review', async ()
   expect(missingWords(draft.pages, draft.words)).toEqual(['mia', 'smiles'])
 })
 
-test('a textbook row may offer alternative sentence patterns separated by a slash', () => {
-  const unit = { ...target, patterns: ['I have ... / We have ...'] }
-  for (const phrase of ['I have', 'We have']) {
-    const result = validateDraft(
-      { ...sample, pages: [phrase + ' a banana and an apple.'] },
-      book,
-      unit,
-      [],
-    )
-    expect(result.published).toBe(false)
+test('sentence patterns are passed as suggestions and never block a natural story', () => {
+  const prompt = storyPrompt({ ...target, patterns: ['I have ... / We have ...'] }, book.gradeLevel)
+  expect(prompt).toContain('最多 2 组参考句式（可不使用）')
+  expect(prompt).toContain('review 的 pattern 只作参考')
+})
+
+test('flags worksheet-like openings and repetitive dialogue for a bounded polish pass', () => {
+  const pages = [
+    'Four classmates waited for a welcome show.',
+    'Classmate May arrived, and Lina said, “Nice to see you again.”',
+    '“What does she look like?” Ben asked, pointing at the scarf.',
+    'She had wavy hair and a red scarf.',
+    '“Where are you from?” Ben asked.',
+    'May replied, “I’m from the UK.”',
+    'May added, “I can sing.”',
+    'May jumped and said, “I can dance.”',
+    'Their dance needed a bell, but Ben dropped it by the washroom.',
+    'The bell rolled behind the open door, so everyone hurried after it.',
+    'Ben looked at his sticky hand and read, “Wash your hands.”',
+    'He washed and spotted the bell shining in the basin.',
+    'May rang it, and all four classmates began their dance.',
+  ]
+  expect(storyQualityIssues(pages)).toEqual(
+    expect.arrayContaining(['转述动词过密', '连续问答过多', '开头先列人物和背景']),
+  )
+})
+
+test('accepts a polish pass only when it retains required words and improves the story signals', async () => {
+  vi.spyOn(Math, 'random').mockReturnValue(0)
+  const mechanicalPages = [
+    'I said hello, friend!',
+    'I said hello, friend!',
+    'I said hello, friend!',
+    'I said hello, friend!',
+    'I said hello, friend!',
+    'It is yellow.',
+    'I like a banana.',
+    'I like an apple.',
+  ]
+  const firstDraft = {
+    ...sample,
+    pages: mechanicalPages,
+    words: [...sample.words, { word: 'said', meaningZh: '说', kind: 'glue' as const }],
   }
-  expect(() => validateDraft(sample, book, unit, [])).toThrow(/Unit 3/)
+  const provider = vi
+    .fn()
+    .mockResolvedValueOnce(response(firstDraft))
+    .mockResolvedValueOnce(response({ title: 'A Better Day', pages: sample.pages }))
+  vi.stubGlobal('fetch', provider)
+  const { draft } = await generate(book, 3, '水果', { LLM_API_KEY: 'test' })
+  expect(provider).toHaveBeenCalledTimes(2)
+  expect(draft.title).toBe('A Better Day')
+  expect(draft.pages).toEqual(sample.pages)
 })
 
 test('large candidate lists do not increase the story vocabulary budget, even for counting units', () => {
@@ -191,13 +249,13 @@ test('large candidate lists do not increase the story vocabulary budget, even fo
     words: Array.from({ length: 24 }, (_, i) => ({ word: String(i + 1), meaningZh: '数字' })),
     patterns: Array(11).fill('I have ...'),
   }
-  expect(storyPrompt(large, book.gradeLevel)).toContain('1 至 4 个词条和 1 至 2 组句式')
+  expect(storyPrompt(large, book.gradeLevel)).toContain('1 至 4 个词条')
   expect(
     storyPrompt(
       { ...target, words: target.words.slice(0, 1), patterns: target.patterns.slice(0, 1) },
       book.gradeLevel,
     ),
-  ).toContain('1 个词条和 1 组句式')
+  ).toContain('1 个词条')
 })
 
 test('the selected textbook grade and saved settings reach the model without extra calls', async () => {

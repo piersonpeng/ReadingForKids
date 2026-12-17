@@ -1,3 +1,4 @@
+import { audioCosts } from './audioCosts.ts'
 import { audioWriter, serveAudio, cleanTracks, preserveTracks } from './audio.ts'
 import { progressApi } from './progress.ts'
 import { readFileSync, existsSync, writeFileSync, renameSync, mkdirSync } from 'node:fs'
@@ -22,7 +23,8 @@ export function api(
     renameSync(tmp, file)
     cleanTracks(dir, previous, updated)
   }
-  const writeAudio = audioWriter(dir, env, read, commit)
+  const costs = audioCosts(dirname(file), env)
+  const writeAudio = audioWriter(dir, env, read, commit, costs)
   return async (req, res, next) => {
     const path = req.url?.split('?')[0]
     if (!path?.startsWith('/api/')) return next()
@@ -52,16 +54,18 @@ export function api(
       const authorized =
         validOrigin &&
         (env.ADMIN_TOKEN ? req.headers.authorization === 'Bearer ' + env.ADMIN_TOKEN : local)
-      if (path.startsWith('/api/audio/') && (req.method === 'GET' || req.method === 'HEAD'))
+      if (path !== '/api/audio/costs' && path.startsWith('/api/audio/') && (req.method === 'GET' || req.method === 'HEAD'))
         return serveAudio(req, res, dir, path, data, authorized, send)
       if (!validOrigin) return send(403, { error: '管理请求来源无效' })
       if (!authorized) return send(401, { error: '需要管理员口令，远程访问需先配置 ADMIN_TOKEN' })
+      if (req.method === 'GET' && path === '/api/audio/costs') return send(200, costs.summary(data))
       if (
         req.method === 'POST' &&
-        ['/api/audio/generate', '/api/audio/upload', '/api/audio/delete'].includes(path)
+        ['/api/audio/draft', '/api/audio/quote', '/api/audio/doubao', '/api/audio/generate', '/api/audio/multi-generate', '/api/audio/upload', '/api/audio/delete'].includes(path)
       )
         return await writeAudio(req, path, send)
-      if (req.method === 'GET' && path === '/api/admin') return send(200, data)
+      if (req.method === 'GET' && path === '/api/admin')
+        return send(200, req.headers['x-audio-costs'] === '1' ? { ...data, costs: costs.summary(data) } : data)
       if (req.method !== 'POST' || !req.headers['content-type']?.startsWith('application/json'))
         return send(405, { error: '请求方式错误' })
       let body = ''
@@ -72,6 +76,18 @@ export function api(
       }
       const input = JSON.parse(body)
       if (input.revision !== data.revision) return send(409, { error: '内容已更新，请刷新页面后重试' })
+      if (path === '/api/audio/prices') {
+        const rate = z.number().positive().max(1000000)
+        costs.setPrices(z.object({ doubaoRate: rate, minimaxRate: rate.nullable() }).parse(input))
+        return send(200, costs.summary(data))
+      }
+      if (path === '/api/audio/reconcile') {
+        const { id, actual } = z.object({
+          id: z.uuid(), actual: z.number().nonnegative().max(1000000),
+        }).parse(input)
+        costs.reconcile(id, actual)
+        return send(200, costs.summary(data))
+      }
       if (path === '/api/generate') {
         const book = data.books.find((b) => b.id === input.bookId)
         if (!book) throw new Error('教材不存在')

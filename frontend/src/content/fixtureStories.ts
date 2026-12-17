@@ -24,9 +24,10 @@ const secondTerm: Course = {
   title: '人教版 三年级 下册',
 }
 
-function pages(texts: string[]): Page[] {
-  return texts.map((text) => ({
+function pages(texts: [string, string][]): Page[] {
+  return texts.map(([text, translationZh]) => ({
     text,
+    translationZh,
     imageUrl: null,
     audioUrl: null,
     duration: null,
@@ -40,7 +41,7 @@ function fixture(
   course: Course,
   unitTitle: string,
   unitPosition: number,
-  text: string[],
+  text: [string, string][],
 ): Story {
   return {
     id: `fixture-${id}`,
@@ -63,10 +64,10 @@ export const fixtureStories: Story[] = [
     'Unit 2',
     2,
     [
-      'I have a red bag.',
-      'My bag is on the desk.',
-      'I put my book in the bag.',
-      'I take my bag to school.',
+      ['I have a red bag.', '我有一个红书包。'],
+      ['My bag is on the desk.', '我的书包在桌上。'],
+      ['I put my book in the bag.', '我把书放进书包里。'],
+      ['I take my bag to school.', '我带着书包去上学。'],
     ],
   ),
   fixture(
@@ -76,10 +77,10 @@ export const fixtureStories: Story[] = [
     'Unit 2',
     2,
     [
-      'We go to the zoo today.',
-      'I see a big elephant.',
-      'The monkey is very funny.',
-      'I like the pandas.',
+      ['We go to the zoo today.', '我们今天去动物园。'],
+      ['I see a big elephant.', '我看到一头大象。'],
+      ['The monkey is very funny.', '那只猴子真逗。'],
+      ['I like the pandas.', '我喜欢那些熊猫。'],
     ],
   ),
   fixture(
@@ -89,10 +90,10 @@ export const fixtureStories: Story[] = [
     'Unit 3',
     3,
     [
-      'It is a rainy day.',
-      'I put on my boots.',
-      'My dog runs in the water.',
-      'We drink hot milk at home.',
+      ['It is a rainy day.', '今天下雨了。'],
+      ['I put on my boots.', '我穿上雨靴。'],
+      ['My dog runs in the water.', '我的狗在水里跑。'],
+      ['We drink hot milk at home.', '我们在家喝热牛奶。'],
     ],
   ),
   fixture(
@@ -102,10 +103,10 @@ export const fixtureStories: Story[] = [
     'Unit 1',
     1,
     [
-      'I find a big carrot.',
-      'The carrot is orange.',
-      'The rabbit wants the carrot.',
-      'We share the carrot.',
+      ['I find a big carrot.', '我找到一根大胡萝卜。'],
+      ['The carrot is orange.', '这根胡萝卜是橙色的。'],
+      ['The rabbit wants the carrot.', '小兔子想要这根胡萝卜。'],
+      ['We share the carrot.', '我们一起吃这根胡萝卜。'],
     ],
   ),
   fixture(
@@ -115,10 +116,10 @@ export const fixtureStories: Story[] = [
     'Unit 1',
     1,
     [
-      'Where is my hat?',
-      'It is not on the bed.',
-      'My hat is on the chair.',
-      'I put my hat on my head.',
+      ['Where is my hat?', '我的帽子在哪儿？'],
+      ['It is not on the bed.', '它不在床上。'],
+      ['My hat is on the chair.', '我的帽子在椅子上。'],
+      ['I put my hat on my head.', '我把帽子戴在头上。'],
     ],
   ),
   fixture(
@@ -128,10 +129,10 @@ export const fixtureStories: Story[] = [
     'Unit 2',
     2,
     [
-      'I have a toy car.',
-      'Tom has a red ball.',
-      'We share the toys.',
-      'We play together.',
+      ['I have a toy car.', '我有一辆玩具车。'],
+      ['Tom has a red ball.', '汤姆有一个红球。'],
+      ['We share the toys.', '我们一起玩这些玩具。'],
+      ['We play together.', '我们一起玩。'],
     ],
   ),
 ]

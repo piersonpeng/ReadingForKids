@@ -149,9 +149,10 @@ body {
 }
 
 .reader-top {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 12px;
+  gap: 8px 12px;
 }
 
 .reader-back {
@@ -166,27 +167,28 @@ body {
 }
 
 .reader-title {
-  flex: 1;
   margin: 0;
   font-size: 18px;
-  text-align: center;
+}
+
+.reader-progress-row {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.reader-progress {
+  flex: 1;
+  min-width: 0;
+  height: 8px;
 }
 
 .reader-count {
-  flex: none;
-  margin: 0;
-  font-size: 16px;
+  font-size: 13px;
   color: #6f6559;
   white-space: nowrap;
 }
-
-/* Leave vertical scrolling to the browser. */
-
-.reader-page {
-  touch-action: pan-y;
-}
-
-
 
 .reader-bottom {
   display: flex;
