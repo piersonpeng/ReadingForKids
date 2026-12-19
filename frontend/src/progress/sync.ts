@@ -1,4 +1,4 @@
-import { loadProgress, mergeProgress, saveProgress, type Progress } from './progress'
+import { loadUserProgress, mergeProgress, saveUserProgress, type Progress } from './progress'
 
 async function exchange(progress?: Progress): Promise<Progress> {
   const response = await fetch('/api/progress', {
@@ -12,13 +12,21 @@ async function exchange(progress?: Progress): Promise<Progress> {
   return response.json()
 }
 
-export async function restoreProgress() {
+export async function restoreProgress(userId: string) {
   const remote = await exchange()
-  const merged = mergeProgress(remote, loadProgress())
-  saveProgress(merged)
+  const merged = mergeProgress(remote, loadUserProgress(userId))
+  saveUserProgress(userId, merged)
   if (JSON.stringify(merged) !== JSON.stringify(remote)) await exchange(merged)
   return merged
 }
 export async function syncStory(id: string, progress: Progress) {
   await exchange({ stories: { [id]: progress.stories[id] } })
+}
+
+export async function activateUser(userId: string, guest: Progress) {
+  const remote = await exchange()
+  const merged = mergeProgress(mergeProgress(remote, loadUserProgress(userId)), guest)
+  saveUserProgress(userId, merged)
+  if (JSON.stringify(merged) !== JSON.stringify(remote)) await exchange(merged)
+  return merged
 }

@@ -57,6 +57,7 @@ test('one MP3 drives highlighting, word taps and resume, voice switch discards t
   }
   render(<Screen />)
   await screen.findByText('1 / 2')
+  await user.click(screen.getByRole('switch', { name: '显示字幕' }))
   await user.selectOptions(screen.getByLabelText('播放速度'), '0.75')
   await user.click(screen.getByText('播放全文'))
   expect(audio.playbackRate).toBe(0.75)
@@ -101,7 +102,7 @@ test('multi-speaker page clips play in story order and use each clip timeline', 
     return <WholeStory {...data} story={data.story!} audio={audio} onClose={() => {}} />
   }
   render(<Screen />)
-  expect(await screen.findByText('角色配音')).toBeVisible()
+  await user.click(screen.getByRole('switch', { name: '显示字幕' }))
   await user.click(screen.getByRole('button', { name: '播放全文' }))
   expect(audio.src).toBe('/api/audio/segment-one.mp3')
   audio.finish()

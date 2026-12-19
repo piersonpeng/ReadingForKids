@@ -7,6 +7,7 @@ import {
   levelFor,
   lengthLabel,
   measure,
+  stages,
   settingsSchema,
   type StorySettings,
 } from '../storySettings'
@@ -71,7 +72,7 @@ export function PromptSettings({
           <button
             type="button"
             onClick={() => {
-              if (confirm('将所有年级和通用提示词恢复为默认值？保存后生效。')) {
+              if (confirm('将所有年级和四阶段提示词恢复为默认值？保存后生效。')) {
                 setDraft(defaults)
                 setError('')
               }
@@ -132,20 +133,25 @@ export function PromptSettings({
         {error && <div role="alert">{error}</div>}
       </section>
       <section className="settings-card">
-        <h2>通用提示词</h2>
+        <h2>故事生成提示词</h2>
         <p>
-          控制所有年级的选题、情节和叙述风格。篇幅由上方设置决定。系统会自动附加儿童安全、单元复习、扩展词和输出格式要求。
+          分开调整故事策划、英文创作、故事审核和学习资料提示词。每篇最多调用四次文本模型。年级篇幅、单元选词和 JSON 格式由系统统一附加。
         </p>
-        <textarea
-          aria-label="通用提示词"
-          rows={12}
-          maxLength={10000}
-          value={draft.prompt}
-          onChange={(e) => {
-            setDraft({ ...draft, prompt: e.target.value })
-            setError('')
-          }}
-        />
+        {stages.map(([key, label]) => (
+          <label key={key}>
+            {label}
+            <textarea
+              aria-label={label + '提示词'}
+              rows={key === 'prompt' ? 10 : 7}
+              maxLength={10000}
+              value={draft[key]}
+              onChange={(e) => {
+                setDraft({ ...draft, [key]: e.target.value })
+                setError('')
+              }}
+            />
+          </label>
+        ))}
         <small>
           {dirty ? '有未保存的修改' : '设置仅用于新生成的故事'} · 保存后可在生成故事页预览完整提示词
         </small>

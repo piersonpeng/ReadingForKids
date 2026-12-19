@@ -61,8 +61,9 @@ export function Reader({
 
   const words = useMemo(() => story.pages.map((p) => layoutWords(p.text, p.words, story.words)), [story])
   const first = storyArt(story)
-  const second =
-    total >= 6 ? [...story.pages].reverse().find((p) => p.imageUrl && p.imageUrl !== first) : null
+  const second = total >= 6
+    ? [...story.pages].reverse().find((p) => p.imageUrl && p.imageUrl !== first && !p.imageUrl.startsWith('/api/images/'))
+    : null
   const current = useRef<HTMLDivElement>(null)
   const article = useRef<HTMLElement>(null)
   const jump = useRef(true)
@@ -206,14 +207,7 @@ export function Reader({
           return (
             <Fragment key={i}>
               {i === Math.ceil(total / 2) && second?.imageUrl && (
-                <img
-                  className="illustration"
-                  width="420"
-                  height="310"
-                  src={second.imageUrl}
-                  alt=""
-                  loading="lazy"
-                />
+                <img className="illustration" width="420" height="310" src={second.imageUrl} alt="" loading="lazy" />
               )}
               <div
                 className="passage"
@@ -239,6 +233,16 @@ export function Reader({
                   )}
                 </div>
               </div>
+              {p.imageUrl?.startsWith('/api/images/') && p.imageUrl !== first && (
+                <img
+                  className="illustration passage-illustration"
+                  width="420"
+                  height="310"
+                  src={p.imageUrl}
+                  alt=""
+                  loading="lazy"
+                />
+              )}
             </Fragment>
           )
         })}

@@ -47,6 +47,21 @@ test('opens on the page it was given', () => {
   expect(screen.getByTestId('reader-page')).toHaveTextContent('Mom buys a red toothbrush.')
 })
 
+test('shows generated illustrations beside their story passages', () => {
+  const story = {
+    ...realStory,
+    coverUrl: '/api/images/00000000-0000-4000-8000-000000000001.jpeg',
+    pages: realStory.pages.map((page, index) => index === 2
+      ? { ...page, imageUrl: '/api/images/00000000-0000-4000-8000-000000000002.jpeg' }
+      : page),
+  }
+  render(<Reader story={story} initialPage={0} onPageChange={noop} onFinish={noop} onExit={noop} audio={createFakeAudio()} />)
+  const generated = [...screen.getByTestId('reader-page').querySelectorAll('img')].filter((image) => image.src.includes('/api/images/'))
+  expect(generated).toHaveLength(2)
+  expect(generated[0]).toHaveAttribute('src', story.coverUrl)
+  expect(generated[1]).toHaveAttribute('src', story.pages[2].imageUrl)
+})
+
 test('plays the page and marks the word being read', async () => {
   const audio = createFakeAudio()
   render(

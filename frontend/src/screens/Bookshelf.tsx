@@ -16,6 +16,7 @@ import { type Story } from '../types'
 import { label, type Book } from '../catalog'
 import { finishedCount, pageReached, storyInProgress, type Progress } from '../progress/progress'
 import { Cover } from '../components/Cover'
+import { AccountControl, type PublicUser } from './AccountControl'
 
 interface Selection {
   bookId: string
@@ -33,6 +34,8 @@ interface Props {
   books: Book[]
   tab: string
   navigate(tab: string): void
+  user?: PublicUser | null
+  onAuthChange?(user: PublicUser | null): Promise<void>
 }
 export function Bookshelf({
   stories,
@@ -44,6 +47,8 @@ export function Bookshelf({
   navigate,
   selection,
   remember,
+  user,
+  onAuthChange,
 }: Props) {
   const [query, setQuery] = useState(selection?.query ?? '')
   const [filter, setFilter] = useState(selection?.filter ?? '全部故事')
@@ -102,7 +107,7 @@ export function Bookshelf({
     <>
       <header className="bar">
         <div className="wrap">
-          <a className="logo" href="#shelf">
+          <a className="logo" href="#home">
             <img src="/sprout.svg" alt="" />
             小芽阅读
           </a>
@@ -122,10 +127,13 @@ export function Bookshelf({
               </button>
             ))}
           </nav>
-          <a className="admin-link" href="#admin">
-            <Settings size={18} />
-            管理中心
-          </a>
+          {user?.role === 'admin' && (
+            <a className="admin-link" href="#admin">
+              <Settings size={18} />
+              管理中心
+            </a>
+          )}
+          <AccountControl user={user ?? null} changed={onAuthChange ?? (async () => {})} />
         </div>
       </header>
       <main className="wrap shelf">

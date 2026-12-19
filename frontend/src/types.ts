@@ -51,6 +51,7 @@ export interface Story {
   id: string
   title: string
   coverUrl: string | null
+  illustrations?: { page: number; url: string }[]
   course: Course
   unitTitle: string
   unitPosition: number

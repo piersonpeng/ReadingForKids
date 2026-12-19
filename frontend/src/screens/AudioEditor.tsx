@@ -6,14 +6,14 @@ import type { Catalog, Item } from '../catalog'
 import { type Speaker, audioPath, voices, maxAudioBytes, voicePresets } from '../narration'
 import { nextVoice, prepareDialogue, segmentSpeakers } from '../dialogue'
 
-function Preview({ id, token }: { id: string; token: string }) {
+function Preview({ id }: { id: string }) {
   const [url, setUrl] = useState('')
   const [error, setError] = useState(false)
   useEffect(() => {
     const controller = new AbortController()
     let objectUrl = ''
     fetch(audioPath(id), {
-      headers: { 'X-Reading-Admin': '1', Authorization: 'Bearer ' + token },
+      headers: { 'X-Reading-Admin': '1' },
       signal: controller.signal,
     })
       .then((res) => {
@@ -32,7 +32,7 @@ function Preview({ id, token }: { id: string; token: string }) {
       controller.abort()
       if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
-  }, [id, token])
+  }, [id])
   if (error) return <p role="alert">无法加载录音，请检查存储或重新登录。</p>
   return url ? (
     <audio controls src={url} aria-label="试听录音" onError={() => setError(true)} />
@@ -48,7 +48,6 @@ export function AudioEditor({
   update,
   refresh,
   revision,
-  token,
   close,
   onChange,
   setBusy,
@@ -59,14 +58,13 @@ export function AudioEditor({
   update: (costs: Costs) => void
   refresh: () => Promise<void>
   revision: number
-  token: string
   close: () => void
   onChange: (next: Catalog) => void
   setBusy: (busy: boolean) => void
 }) {
   const doubaoTrack = item.tracks?.find((t) => t.voice === 'doubao')
   const ensembleTrack = item.tracks?.find((t) => t.voice === 'ensemble')
-  const [plan] = useState(() => prepareDialogue(item.pages, ensembleTrack?.segments))
+  const [plan] = useState(() => prepareDialogue(item.pages, ensembleTrack?.segments, item.generation?.speakers))
   const [voice, setVoice] = useState<'female' | 'male'>(
     (item.tracks?.find((t) => t.voice === 'female' || t.voice === 'male')?.voice as 'female' | 'male' | undefined) ?? 'female',
   )
@@ -109,7 +107,7 @@ export function AudioEditor({
     try {
       const response = await fetch('/api/audio/multi-generate', {
         method: 'POST',
-        headers: { 'X-Reading-Admin': '1', Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      headers: { 'X-Reading-Admin': '1', 'Content-Type': 'application/json' },
         body: JSON.stringify({ storyId: item.id, revision, speed: multiSpeed, speakers, assignments }),
       })
       const result = await response.json()
@@ -132,7 +130,7 @@ export function AudioEditor({
     try {
       const response = await fetch('/api/audio/delete', {
         method: 'POST',
-        headers: { 'X-Reading-Admin': '1', Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        headers: { 'X-Reading-Admin': '1', 'Content-Type': 'application/json' },
         body: JSON.stringify({ storyId: item.id, revision, voice: 'ensemble' }),
       })
       const result = await response.json()
@@ -190,7 +188,6 @@ export function AudioEditor({
         method: 'POST',
         headers: {
           'X-Reading-Admin': '1',
-          Authorization: 'Bearer ' + token,
           'Content-Type': upload ? 'audio/mpeg' : 'application/json',
         },
         body: upload ? file : JSON.stringify({ storyId: item.id, revision, voice, speed }),
@@ -235,7 +232,7 @@ export function AudioEditor({
       </div>
       {costs && <>
         <AudioBudget costs={costs} request={request} update={update} setBusy={setBusy} storyId={item.id} />
-        {doubaoTrack && <Preview key={doubaoTrack.id} id={doubaoTrack.id} token={token} />}
+        {doubaoTrack && <Preview key={doubaoTrack.id} id={doubaoTrack.id} />}
         <DoubaoEditor item={item} costs={costs} request={(action, data) => request(action, { ...data, storyId: item.id })}
           update={update} refresh={refresh} setBusy={setBusy} onChange={onChange} />
       </>}
@@ -273,7 +270,7 @@ export function AudioEditor({
             {track.duration.toFixed(1)} 秒 · {(track.bytes / 1024 / 1024).toFixed(2)} MiB ·{' '}
             {{ word: '逐词时间轴', paragraph: '分段时间轴', none: '仅全文录音' }[track.timing]}
           </p>
-          <Preview key={track.id} id={track.id} token={token} />
+          <Preview key={track.id} id={track.id} />
           {track.timing !== 'word' && (
             <small>
               缺少匹配的词级时间轴，单词使用设备发音。
@@ -291,7 +288,7 @@ export function AudioEditor({
             {ensembleTrack.segments.map((segment) => (
               <div key={segment.id}>
                 <p>第 {segment.pageStart + 1} 段 · {segmentSpeakers(segment).map((s) => s.name).join(' → ')}</p>
-                <Preview id={segment.id} token={token} />
+                <Preview id={segment.id} />
               </div>
             ))}
             <button className="danger" onClick={removeMulti}><Trash2 />删除角色配音</button>

@@ -58,7 +58,7 @@ export function nextVoice(speakers: Speaker[]): Speaker['voiceId'] {
   return options.find((voice) => !used.has(voice)) ?? 'Sweet_Girl'
 }
 
-export function prepareDialogue(pages: string[], saved: Segment[] = []) {
+export function prepareDialogue(pages: string[], saved: Segment[] = [], pageSpeakers: string[] = []) {
   const passages = pages.map(splitDialogue)
   const cast = new Map(saved.flatMap(segmentSpeakers).map((s) => [s.id, s]))
   if (!cast.has('narrator') && cast.size < 12)
@@ -80,7 +80,9 @@ export function prepareDialogue(pages: string[], saved: Segment[] = []) {
     if (previous?.length === parts.length) return previous.map((speaker) => speaker.id)
     return parts.map((part) => {
       if (!part.dialogue) return cast.has('narrator') ? 'narrator' : ''
-      return part.name ? add(part.name) : ''
+      const planned = pageSpeakers[page]?.trim()
+      const name = part.name ?? (planned ? planned : '')
+      return name ? add(name) : ''
     })
   })
   if (cast.size === 1) add('角色一')

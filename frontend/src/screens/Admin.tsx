@@ -4,7 +4,8 @@ import { type Costs, totalCost, yuan } from '../audioCosts'
 import { AudioEditor } from './AudioEditor'
 import { voices } from '../narration'
 import { PromptSettings, LengthReport } from './PromptSettings'
-import { gradeIndex, levelFor, lengthLabel, storyPrompt, type StorySettings } from '../storySettings'
+import { gradeIndex, levelFor, lengthLabel, stagePrompts, stages, type StorySettings } from '../storySettings'
+import { analyzeStory } from '../storyQuality'
 import { glossary, missingWords } from '../content/dictionary'
 import { useState, useEffect } from 'react'
 import {
@@ -21,6 +22,7 @@ import {
   Library,
   Upload,
   Save,
+  ImagePlus,
 } from 'lucide-react'
 import {
   label,
@@ -33,16 +35,23 @@ import {
   type Book,
   type Catalog,
   type Item,
+  coversTarget,
+  publishedItems,
 } from '../catalog'
+import { AccountControl, type PublicUser } from './AccountControl'
 
-async function request<T>(route: string, token: string, payload?: unknown): Promise<T> {
+type ModelProvider = 'minimax' | 'doubao'
+type GenerationProviderInfo = { configured: boolean; model: string }
+type ImageProviderInfo = { configured: boolean; model: string }
+
+async function request<T>(route: string, payload?: unknown): Promise<T> {
   const response = await fetch('/api/' + route, {
     method: payload ? 'POST' : 'GET',
     headers: {
       'X-Reading-Admin': '1',
       'X-Audio-Costs': '1',
+      'X-Story-Generation-Providers': '1',
       'Content-Type': 'application/json',
-      Authorization: 'Bearer ' + token,
     },
     body: payload ? JSON.stringify(payload) : undefined,
   })
@@ -51,6 +60,10 @@ async function request<T>(route: string, token: string, payload?: unknown): Prom
   return result
 }
 const message = (e: unknown) => (e instanceof Error ? e.message : '请求失败')
+function hasWord(pages: string[], word: string) {
+  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return pages.some((page) => new RegExp('\\b' + escaped + '\\b', 'i').test(page))
+}
 const emptyBook = (): Book => ({
   id: crypto.randomUUID(),
   publisher: '',
@@ -71,10 +84,11 @@ const formatWords = (words: Book['units'][number]['words']) =>
   words.map((w) => w.word + '：' + w.meaningZh).join('\n')
 type Save = (data: Catalog) => Promise<boolean>
 
-export function Admin({ onChange }: { onChange: (data: Catalog) => void }) {
-  const [token, setToken] = useState('')
+export function Admin({ onChange, user = { id: 'test-admin', email: 'admin@example.test', role: 'admin' }, onAuthChange = async () => {} }: { onChange: (data: Catalog) => void; user?: PublicUser; onAuthChange?(user: PublicUser | null): Promise<void> }) {
   const [costs, setCosts] = useState<Costs>()
   const [costError, setCostError] = useState('')
+  const [generationProviders, setGenerationProviders] = useState<Record<ModelProvider, GenerationProviderInfo>>()
+  const [imageProvider, setImageProvider] = useState<ImageProviderInfo>()
   const [library, setLibrary] = useState<Catalog>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -88,31 +102,31 @@ export function Admin({ onChange }: { onChange: (data: Catalog) => void }) {
   const [story, setStory] = useState<Item>()
   const [book, setBook] = useState<Book>()
   const [theme, setTheme] = useState('')
-  const [reviews, setReviews] = useState<{ position: number; word: string; pattern: string }[]>([])
+  const [provider, setProvider] = useState<ModelProvider>('minimax')
+  const [reviews, setReviews] = useState<{ position: number; word: string; meaningZh: string }[]>([])
   function loaded(data: Catalog) {
     setLibrary(data)
-    onChange({
-      revision: data.revision,
-      books: data.books,
-      stories: data.stories.filter((s) => s.published),
-    })
+    onChange({ revision: data.revision, books: data.books, stories: publishedItems(data.stories) })
   }
-  async function login(key: string) {
+  async function loadAdmin() {
     try {
-      const { costs, ...data } = await request<Catalog & { costs?: Costs }>('admin', key)
+      const { costs, generationProviders, imageProvider, ...data } = await request<Catalog & { costs?: Costs; generationProviders?: Record<ModelProvider, GenerationProviderInfo>; imageProvider?: ImageProviderInfo }>('admin')
       setCosts(costs)
       loaded(data)
+      if (generationProviders?.minimax?.configured !== undefined && generationProviders?.doubao?.configured !== undefined)
+        setGenerationProviders(generationProviders)
+      setImageProvider(imageProvider)
       setError('')
     } catch (e) {
       setError(message(e))
     }
   }
   useEffect(() => {
-    void login('')
+    void loadAdmin()
   }, [])
   async function refreshCosts() {
     try {
-      const result = await request<Costs>('audio/costs', token)
+      const result = await request<Costs>('audio/costs')
       if (result.entries) setCosts(result)
       setCostError('')
     } catch {
@@ -120,7 +134,7 @@ export function Admin({ onChange }: { onChange: (data: Catalog) => void }) {
     }
   }
   function billingRequest<T>(action: string, payload: object) {
-    return request<T>('audio/' + action, token, { ...payload, revision: library?.revision })
+    return request<T>('audio/' + action, { ...payload, revision: library?.revision })
   }
   const preferred = library?.books.find((b) => b.id === selected) ?? library?.books[0]
   const listed = library?.stories.filter((s) => !selected || s.bookId === selected) ?? []
@@ -138,7 +152,7 @@ export function Admin({ onChange }: { onChange: (data: Catalog) => void }) {
     setError('')
     setNotice('')
     try {
-      const updated = await request<Catalog>('admin', token, data)
+      const updated = await request<Catalog>('admin', data)
       loaded(updated)
       if (costs && costs.drafts.length) await refreshCosts()
       if (!updated.books.some((b) => b.id === selected)) setSelected('')
@@ -157,11 +171,12 @@ export function Admin({ onChange }: { onChange: (data: Catalog) => void }) {
     setError('')
     setNotice('')
     try {
-      const result = await request<{ draft: Item; review: typeof reviews }>('generate', token, {
+      const result = await request<{ draft: Item; review: typeof reviews }>('generate', {
         revision: library.revision,
         bookId: story.bookId,
         position: story.position,
         theme,
+        provider,
       })
       if (await save({ ...library, stories: [result.draft, ...library.stories] })) {
         setReviews(result.review)
@@ -177,6 +192,7 @@ export function Admin({ onChange }: { onChange: (data: Catalog) => void }) {
   }
   const current = library?.books.find((b) => b.id === story?.bookId)
   const unit = current?.units.find((u) => u.position === story?.position)
+  const unitStories = library?.stories.filter((s) => s.bookId === current?.id && s.position === unit?.position) ?? []
   const editing = library?.stories.some((s) => s.id === story?.id)
   const audioItem = library?.stories.find((s) => s.id === audioId)
   const tabs = [
@@ -210,6 +226,7 @@ export function Admin({ onChange }: { onChange: (data: Catalog) => void }) {
             <ArrowLeft size={18} />
             返回书架
           </a>
+          <AccountControl user={user} changed={onAuthChange} />
         </div>
       </header>
       <main className="wrap">
@@ -218,18 +235,7 @@ export function Admin({ onChange }: { onChange: (data: Catalog) => void }) {
         {notice && <p role="status">{notice}</p>}
         {!library ? (
           error ? (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                void login(token)
-              }}
-            >
-              <label>
-                管理员口令
-                <input type="password" value={token} onChange={(e) => setToken(e.target.value)} />
-              </label>
-              <button className="primary">登录</button>
-            </form>
+            <p>管理员资料加载失败，请刷新页面重试。</p>
           ) : (
             <p>加载中…</p>
           )
@@ -310,7 +316,6 @@ export function Admin({ onChange }: { onChange: (data: Catalog) => void }) {
                 request={billingRequest}
                 refresh={refreshCosts}
                 item={audioItem}
-                token={token}
                 revision={library.revision}
                 setBusy={setBusy}
                 onChange={loaded}
@@ -402,18 +407,30 @@ export function Admin({ onChange }: { onChange: (data: Catalog) => void }) {
                           </strong>
                         </p>
                         <p>{levelFor(current.gradeLevel, library.storySettings).guidance}</p>
-                        <p>围绕一件小事展开，最多使用 4 个本单元词条。句式只作参考，不自然时可以不用。</p>
-                        <p>候选词　{unit.words.map((w) => w.word).join(' · ')}</p>
+                        <p>分四步策划、创作、审稿和生成学习资料。策划时安排人物互动与关键对白，正文只接收选定词，句式不要求套用。</p>
+                        <p>本单元词汇覆盖　{unit.words.map((w) => {
+                          const count = unitStories.filter((s) => coversTarget(s, w.word)).length
+                          return w.word + '（' + count + '篇）'
+                        }).join(' · ')}</p>
                         <p>参考句式（可选）　{unit.patterns.join('　')}</p>
-                        {current?.units
-                          .filter((u) => u.position < unit.position)
-                          .map((u) => (
-                            <p key={u.position}>复习 Unit {u.position} · 随机抽取 1 个词，句式仅供参考</p>
-                          ))}
-                        <p>扩展词　由模型选择 1 至 3 个相关新词</p>
-                        <small>若词典有遗漏，将额外调用一次模型补充缺词释义。</small>
-                        <small>若检测到明显的练习式结构，会额外调用模型润色一次并重新检查词汇，可能增加模型调用费用。</small>
+                        <p>模型最多选择 2 个历史复习词；扩展词按年级限制，允许不使用。</p>
+                        <small>故事会保存目标词和复习词的单元引用，后续生成时优先选择覆盖较少的词。</small>
+                        <small>模型最多调用四次。审核意见、对白分布和疑似难词会保存在草稿中，发布前请人工检查。</small>
                       </section>
+                      <label>
+                        故事生成模型
+                        <select aria-label="故事生成模型" value={provider} onChange={(event) => setProvider(event.target.value as ModelProvider)}>
+                          <option value="minimax">MiniMax 文本模型</option>
+                          <option value="doubao">豆包文本模型</option>
+                        </select>
+                        <small>
+                          {generationProviders
+                            ? generationProviders[provider].configured
+                              ? `已配置 · ${generationProviders[provider].model}`
+                              : `未配置密钥 · ${generationProviders[provider].model}`
+                            : '密钥和模型由服务端 .env 配置'}
+                        </small>
+                      </label>
                       <label>
                         故事主题（可选）
                         <input
@@ -425,7 +442,7 @@ export function Admin({ onChange }: { onChange: (data: Catalog) => void }) {
                       </label>
                       <details className="prompt-preview">
                         <summary>预览完整提示词</summary>
-                        <pre>{storyPrompt(unit, current.gradeLevel, library.storySettings)}</pre>
+                        <pre>{stages.map(([key, label]) => `${label}\n${stagePrompts(current.gradeLevel, library.storySettings)[key]}\n`).join('\n')}</pre>
                       </details>
                       <button className="primary" onClick={generate}>
                         <Sparkles />
@@ -437,7 +454,7 @@ export function Admin({ onChange }: { onChange: (data: Catalog) => void }) {
                   <fieldset disabled={!unit} className="editor" hidden={!unit}>
                     {reviews.map((r) => (
                       <div key={r.position}>
-                      复习 Unit {r.position} · {r.word} · 参考句式（可选）{r.pattern}
+                      复习 Unit {r.position} · {r.word}
                       </div>
                     ))}
                     {story.id === 'brush-your-teeth' && (
@@ -447,6 +464,8 @@ export function Admin({ onChange }: { onChange: (data: Catalog) => void }) {
                       key={story.id}
                       item={story}
                       settings={library.storySettings}
+                        imageProvider={imageProvider}
+                        makeImage={(prompt, model) => request<{ url: string }>('images/generate', { revision: library.revision, prompt, model })}
                       book={current}
                       onSave={async (s, openAudio) => {
                         if (
@@ -508,6 +527,7 @@ export function Admin({ onChange }: { onChange: (data: Catalog) => void }) {
                   <div className="row" key={s.id}>
                     <div>
                       <strong>{s.title}</strong>
+                      {!s.coverUrl && !(s.id === realStory.id && s.pages.join('\n') === realStory.pages.map((p) => p.text).join('\n')) && <small className="missing-cover"> · 缺少封面</small>}
                       <small>
                         {label(library.books.find((b) => b.id === s.bookId)!)} · Unit {s.position} ·{' '}
                         {s.pages.length} 段 ·{' '}
@@ -518,6 +538,15 @@ export function Admin({ onChange }: { onChange: (data: Catalog) => void }) {
                             ? '内置录音'
                             : '设备朗读'}
                         {costs && ' · 配音成本 ' + yuan(totalCost(costs.entries.filter((e) => e.storyId === s.id)).sum)}
+                        {s.wordRefs?.length ? (
+                          <>
+                            <br />
+                            <span>目标词：{s.wordRefs.filter((ref) => ref.role === 'target').map((ref) => ref.word).join('、') || '无'}</span>
+                            {s.wordRefs.some((ref) => ref.role === 'review') && (
+                              <span> · 复习词：{s.wordRefs.filter((ref) => ref.role === 'review').map((ref) => `Unit ${ref.position} ${ref.word}`).join('、')}</span>
+                            )}
+                          </>
+                        ) : null}
                       </small>
                     </div>
                     <span className={s.published ? 'live' : ''}>{s.published ? '已发布' : '草稿'}</span>
@@ -570,15 +599,20 @@ function StoryEditor({
   item,
   book,
   settings,
+  imageProvider,
+  makeImage,
   onSave,
 }: {
   item: Item
   book?: Book
   settings?: StorySettings
+  imageProvider?: ImageProviderInfo
+  makeImage: (prompt: string, model: string) => Promise<{ url: string }>
   onSave: (item: Item, openAudio: boolean) => void
 }) {
   const [title, setTitle] = useState(item.title)
   const [body, setBody] = useState(item.pages.join('\n'))
+  const pages = lines(body)
   const [translations, setTranslations] = useState(() =>
     new Map(item.translations?.map(({ text, zh }) => [text, zh])),
   )
@@ -589,10 +623,18 @@ function StoryEditor({
       .map((w) => w.word + '：' + w.hintZh)
       .join('\n'),
   )
+  const [imageStyle, setImageStyle] = useState(item.imageStyle ?? '温暖明亮的儿童绘本插画，色彩柔和丰富，造型可爱自然，画面清晰，适合小学生阅读。无文字、无字母、无水印。')
+  const [imageModel, setImageModel] = useState(imageProvider?.model === 'MiniMax-H3-Image-Highspeed' ? 'MiniMax-H3-Image-Highspeed' : 'MiniMax-H3-Image')
+  const [imageBusy, setImageBusy] = useState(false)
+  const [imageProgress, setImageProgress] = useState('')
+  const [imageCount, setImageCount] = useState(4)
+  const [coverUrl, setCoverUrl] = useState(item.coverUrl ?? null)
+  const [illustrations, setIllustrations] = useState(item.illustrations ?? [])
   const [error, setError] = useState('')
+  const imageCountOptions = [2, 4, 6].filter((count) => count <= pages.length)
   const fallback = book ? [...glossary(book, item.position, []).values()] : []
-  const pages = lines(body)
   const missing = missingWords(pages, [...fallback, ...parseWords(definitions)])
+  const quality = book ? analyzeStory(pages, book, item.position, settings, item.generation?.outline) : undefined
   function submit(published: boolean, openAudio = false) {
     const ext = parseWords(hints)
     const words = parseWords(definitions).map((w) => {
@@ -611,6 +653,8 @@ function StoryEditor({
     })
     if (ext.some((e) => !e.meaningZh || !words.some((w) => w.word === e.word)))
       return setError('请在词典中填写扩展词的释义，并补充联想提示')
+    if (published && !coverUrl && item.id !== 'brush-your-teeth')
+      return setError('发布前请先生成故事封面。可以先保存草稿，生成封面后再发布。')
     if (
       item.tracks?.length &&
       JSON.stringify(item.pages) !== JSON.stringify(pages) &&
@@ -623,8 +667,58 @@ function StoryEditor({
       pages,
       translations: passageTranslations(pages, pages.map((text) => translations.get(text) ?? '')),
       words,
+      imageStyle,
+      coverUrl,
+      illustrations,
       published,
     }, openAudio)
+  }
+  async function createImage(target: 'cover' | number) {
+    if (!confirm(`将调用 ${imageModel} 生成 1 张图片，可能产生模型费用。确认继续吗？`)) return
+    setImageBusy(true)
+    setImageProgress('正在生成图片…')
+    setError('')
+    try {
+      const pageText = typeof target === 'number' ? pages[target] : ''
+      const prompt = `${imageStyle}\n\n${typeof target === 'number' ? `为儿童英语故事《${title || item.title}》第 ${target + 1} 段绘制插图。画面内容：${pageText}` : `为儿童英语故事《${title || item.title}》绘制封面插画。故事内容：${pages.slice(0, 4).join(' ')}`}`
+      const generated = await makeImage(prompt, imageModel)
+      if (target === 'cover') {
+        setCoverUrl(generated.url)
+      } else {
+        setIllustrations((previous) => [...previous.filter((image) => image.page !== target), { page: target, url: generated.url }].sort((a, b) => a.page - b.page))
+      }
+    } catch (e) {
+      setError(message(e))
+    } finally {
+      setImageBusy(false)
+      setImageProgress('')
+    }
+  }
+  async function createMoreIllustrations() {
+    const count = Math.min(imageCount, pages.length)
+    if (!count) return
+    const indexes = Array.from({ length: count }, (_, index) =>
+      Math.min(pages.length - 1, Math.floor((index + 0.5) * pages.length / count)),
+    )
+    if (!confirm(`将调用 ${imageModel} 连续生成 ${count} 张段落插图，可能产生模型费用。确认继续吗？`)) return
+    setImageBusy(true)
+    setError('')
+    let updated = [...illustrations]
+    try {
+      for (const [index, page] of indexes.entries()) {
+        setImageProgress(`正在生成第 ${index + 1} / ${count} 张插图…`)
+        const prompt = `${imageStyle}\n\n为儿童英语故事《${title || item.title}》第 ${page + 1} 段绘制插图。画面内容：${pages[page]}`
+        const generated = await makeImage(prompt, imageModel)
+        updated = [...updated.filter((image) => image.page !== page), { page, url: generated.url }].sort((a, b) => a.page - b.page)
+      }
+      setIllustrations(updated)
+    } catch (e) {
+      setIllustrations(updated)
+      setError(message(e) + '。已成功生成的插图可以保存后继续使用。')
+    } finally {
+      setImageBusy(false)
+      setImageProgress('')
+    }
   }
   return (
     <>
@@ -641,6 +735,24 @@ function StoryEditor({
         保存后可在故事列表中点击「音频」生成或上传录音。
       </small>
       {book && <LengthReport body={body} grade={book.gradeLevel} settings={settings} />}
+      {item.generation && quality && (
+        <details className="generation-review" open={item.generation.status !== 'passed' && item.generation.status !== 'edited'}>
+          <summary>故事策划与质量检查 · {({ passed: '审核通过', edited: '审核后已修订', retained: '保留原稿待检查', unavailable: '审核暂不可用', stale: '正文修改后需重新检查' } as const)[item.generation.status]}</summary>
+          <div className="generation-review-card">
+            <p><strong>故事创意</strong>　{item.generation.outline.storyIdea}</p>
+            <p><strong>场景</strong>　{item.generation.outline.setting}</p>
+            <p><strong>人物</strong>　{item.generation.outline.characters.map((character) => `${character.name}：${character.wants}`).join('；')}</p>
+            <p><strong>关键对白</strong></p>
+            <ul>{item.generation.outline.keyDialogue.map((line, index) => <li key={index}>{line.speaker}：“{line.line}”{line.effect ? ` → ${line.effect}` : ''}</li>)}</ul>
+            <p><strong>阅读信号</strong>　{quality.words} 词 · {quality.lines} 行 · 对白 {quality.quotedLines} 行（{Math.round(quality.quotedLines / Math.max(1, quality.lines) * 100)}%）· 最长连续旁白 {quality.longestRun} 行</p>
+            {quality.issues.length > 0 && <div><strong>程序提示</strong><ul>{quality.issues.map((issue, index) => <li key={index}>{issue}</li>)}</ul></div>}
+            {quality.unknown.length > 0 && <p><strong>疑似难词</strong>　{quality.unknown.join('、')}</p>}
+            {item.generation.issues.length > 0 && <div><strong>审稿意见</strong><ul>{item.generation.issues.map((issue, index) => <li key={index}>{issue.line ? `第 ${issue.line} 行 · ` : ''}{issue.message}</li>)}</ul></div>}
+            {item.generation.warnings.length > 0 && <div className="generation-warning"><strong>需要人工检查</strong><ul>{item.generation.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul></div>}
+            {item.generation.original && <details><summary>查看自动修订前的版本</summary><ol>{item.generation.original.pages.map((page, index) => <li key={index}>{page}</li>)}</ol></details>}
+          </div>
+        </details>
+      )}
       {pages.length > 0 && (
         <details className="translation-editor">
           <summary>中文译文 · {pages.filter((text) => translations.get(text)?.trim()).length} / {pages.length} 段</summary>
@@ -662,6 +774,51 @@ function StoryEditor({
           ))}
         </details>
       )}
+      <section className="image-generation-panel">
+        <h3>封面与故事插图</h3>
+        <p>每篇故事发布前需要封面。插图可以按段落增加，生成成功后会保存在故事中，重复阅读不会再次调用模型。</p>
+        <small>生成图片后，请使用下方保存按钮保存故事，图片链接才会写入故事库。</small>
+        <label>
+          图片生成模型
+          <select aria-label="图片生成模型" value={imageModel} onChange={(event) => setImageModel(event.target.value)}>
+            <option value="MiniMax-H3-Image">MiniMax H3 Image</option>
+            <option value="MiniMax-H3-Image-Highspeed">MiniMax H3 Image Highspeed</option>
+          </select>
+          <small>{imageProvider?.configured ? `已配置 · 默认模型 ${imageProvider.model}` : '尚未检测到 MiniMax 密钥，请检查服务端 .env'}</small>
+        </label>
+        <label>
+          插画风格提示词
+          <textarea rows={2} maxLength={2000} value={imageStyle} onChange={(event) => setImageStyle(event.target.value)} />
+        </label>
+        <div className="image-generation-actions">
+          {coverUrl && <img src={coverUrl} alt="故事封面预览" />}
+          <button type="button" disabled={imageBusy || !imageProvider?.configured || !title || !pages.length} onClick={() => void createImage('cover')}>
+            <ImagePlus />{imageBusy ? '正在生成…' : coverUrl ? '重新生成封面' : '生成封面'}
+          </button>
+        </div>
+        <div className="image-generation-actions">
+          <label>
+            自动挑选段落数量
+            <select aria-label="自动插图数量" value={imageCountOptions.includes(imageCount) ? imageCount : imageCountOptions.at(-1) ?? 0} onChange={(event) => setImageCount(Number(event.target.value))}>
+              {imageCountOptions.map((count) => <option key={count} value={count}>{count} 张</option>)}
+            </select>
+          </label>
+          <button type="button" disabled={imageBusy || !imageProvider?.configured || !title || pages.length < 2} onClick={() => void createMoreIllustrations()}>
+            <ImagePlus />批量生成段落插图
+          </button>
+          {imageProgress && <small role="status">{imageProgress}</small>}
+        </div>
+        {pages.map((text, index) => {
+          const image = illustrations.find((entry) => entry.page === index)
+          return <div className="image-generation-page" key={index}>
+            <small>第 {index + 1} 段 · {text}</small>
+            {image && <img src={image.url} alt={`第 ${index + 1} 段插图预览`} />}
+            <button type="button" disabled={imageBusy || !imageProvider?.configured || !title} onClick={() => void createImage(index)}>
+              <ImagePlus />{image ? '重新生成此段插图' : '生成此段插图'}
+            </button>
+          </div>
+        })}
+      </section>
       {missing.length > 0 && (
         <div role="status">以下单词还没有中文释义，请在发布前补充：{missing.join('、')}</div>
       )}

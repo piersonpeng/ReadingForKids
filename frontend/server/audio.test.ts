@@ -23,9 +23,12 @@ function setup(settings: Record<string, string> = {}) {
   const folder = dir()
   dirs.push(folder)
   const file = join(folder, 'catalog.json')
-  const env = { ADMIN_TOKEN: 'test', TTS_API_KEY: 'server-key', ...settings }
+  const env = { ADMIN_EMAIL: 'owner@example.com', ADMIN_PASSWORD: 'long-password-for-test', TTS_API_KEY: 'server-key', ...settings }
   const app = api(env, file)
+  let cookie = ''
   async function call(path: string, body?: unknown, admin = true, range?: string, server = app) {
+    if (admin && !cookie && !path.startsWith('auth/'))
+      await call('auth/login', { email: env.ADMIN_EMAIL, password: env.ADMIN_PASSWORD }, false, undefined, server)
     const req = Object.assign(
       Readable.from(body ? [Buffer.isBuffer(body) ? body : JSON.stringify(body)] : []),
       {
@@ -33,7 +36,10 @@ function setup(settings: Record<string, string> = {}) {
         method: body ? 'POST' : 'GET',
         headers: {
           'content-type': Buffer.isBuffer(body) ? 'audio/mpeg' : 'application/json',
-          ...(admin ? { 'x-reading-admin': '1', authorization: 'Bearer test' } : {}),
+          ...(admin ? { 'x-reading-admin': '1' } : {}),
+          ...(cookie ? { cookie } : {}),
+          origin: 'http://localhost',
+          host: 'localhost',
           range,
         },
         socket: { remoteAddress: '127.0.0.1' },
@@ -52,6 +58,7 @@ function setup(settings: Record<string, string> = {}) {
         statusCode: 200,
         setHeader(k: string, v: string) {
           headers[k] = String(v)
+          if (k.toLowerCase() === 'set-cookie') cookie = String(v).split(';')[0]
         },
         writeHead(status: number) {
           this.statusCode = status
