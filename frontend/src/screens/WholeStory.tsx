@@ -100,6 +100,7 @@ export function WholeStory({
 
   /** The word the child tapped, and the page it is on. */
   const [chosen, setChosen] = useState<{ pageIndex: number; word: DisplayWord } | null>(null)
+  const [showSubtitles, setShowSubtitles] = useState(false)
 
   /** The wrapper of the page being read, so it can be brought into view. */
   const activeWrapper = useRef<HTMLDivElement | null>(null)
@@ -145,21 +146,37 @@ export function WholeStory({
       </header>
 
       {controls}
-      <div className="whole-pages">
+      <div
+        className={`whole-pages${showSubtitles ? '' : ' whole-subtitles-hidden'}`}
+        aria-hidden={!showSubtitles}
+        inert={!showSubtitles}
+      >
         {story.pages.map((page, index) => (
           <div
             key={index}
-            className="whole-page"
+            className={`whole-page${playing && index === activeIndex ? ' whole-page-playing' : ''}`}
             data-testid={`whole-page-${index}`}
             aria-current={index === activeIndex && (!story.recording || synced) ? 'true' : undefined}
             ref={index === activeIndex ? activeWrapper : undefined}
           >
-            <StoryText
-              text={page.text}
-              words={pageWords[index]}
-              activeIndex={index === activeIndex ? activeWord : -1}
-              onWordTap={(word) => handleWordTap(index, word)}
-            />
+            {showSubtitles ? (
+              <StoryText
+                text={page.text}
+                words={pageWords[index]}
+                activeIndex={index === activeIndex ? activeWord : -1}
+                onWordTap={(word) => handleWordTap(index, word)}
+              />
+            ) : (
+              <div className="whole-skeleton" aria-hidden="true">
+                {Array.from({ length: Math.max(1, Math.ceil(page.text.length / 30)) }, (_, line) => (
+                  <span
+                    key={line}
+                    className="whole-skeleton-line"
+                    style={{ width: line === Math.ceil(page.text.length / 30) - 1 ? '62%' : `${86 - (line % 3) * 8}%` }}
+                  />
+                ))}
+              </div>
+            )}
           </div>
         ))}
       </div>
@@ -168,6 +185,15 @@ export function WholeStory({
         <p className="whole-count">
           {story.recording && !synced ? '全文录音' : `${activeIndex + 1} / ${total}`}
         </p>
+        <button
+          type="button"
+          className="whole-subtitles-toggle"
+          role="switch"
+          aria-checked={showSubtitles}
+          onClick={() => setShowSubtitles((shown) => !shown)}
+        >
+          {showSubtitles ? '隐藏字幕' : '显示字幕'}
+        </button>
         {player.failed && <span role="alert">录音加载失败，请刷新重试。</span>}
         {speech.error && <span role="alert">{speech.error}</span>}
         {(story.recording || readable.length > 0 || speech.supported) && (

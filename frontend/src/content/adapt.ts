@@ -31,8 +31,12 @@ export function publishedStories(data: Catalog): Story[] {
         },
         unitTitle: unit.title,
         unitPosition: s.position,
-        coverUrl: recorded ? realStory.coverUrl : null,
-        pages: pages.map((page) => ({ ...page, translationZh: translations.get(page.text) })),
+        coverUrl: recorded ? realStory.coverUrl : s.coverUrl ?? null,
+        pages: pages.map((page, index) => ({
+          ...page,
+          imageUrl: recorded ? page.imageUrl : s.illustrations?.find((image) => image.page === index)?.url ?? null,
+          translationZh: translations.get(page.text),
+        })),
         words: [...dictionary].filter(([key]) => used.has(key)).map(([, entry]) => entry),
       }
     })

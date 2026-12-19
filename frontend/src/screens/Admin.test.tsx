@@ -29,6 +29,27 @@ test('a book with no units is selectable and the first unit unlocks generation w
   await user.click(screen.getByText('生成故事'))
   expect(screen.getByLabelText('教材版本')).toHaveValue('new')
   expect(screen.getByText('生成故事草稿')).toBeEnabled()
+  expect(screen.getByLabelText('故事生成模型')).toHaveValue('minimax')
+  await user.selectOptions(screen.getByLabelText('故事生成模型'), 'doubao')
+  expect(screen.getByLabelText('故事生成模型')).toHaveValue('doubao')
+})
+
+test('sends the selected Doubao provider with the story generation request', async () => {
+  const draft = { ...seed.stories[0], id: 'generated-draft', published: false }
+  const request = vi.fn(async (url, init) => {
+    if (url === '/api/generate') return Response.json({ draft, review: [] })
+    return Response.json(init?.body ? { ...JSON.parse(init.body), revision: 1 } : seed)
+  })
+  vi.stubGlobal('fetch', request)
+  const user = userEvent.setup()
+  render(<Admin onChange={() => {}} />)
+  await screen.findByLabelText('按教材筛选')
+  await user.click(screen.getByText('生成故事'))
+  await user.selectOptions(screen.getByLabelText('故事生成模型'), 'doubao')
+  await user.click(screen.getByRole('button', { name: '生成故事草稿' }))
+  expect(await screen.findByText('已保存草稿，请检查内容后发布')).toBeVisible()
+  const generation = request.mock.calls.find(([url]) => url === '/api/generate')
+  expect(JSON.parse(generation?.[1]?.body as string)).toMatchObject({ provider: 'doubao' })
 })
 
 test('pasted JSON is validated before preview and only saved on confirmation', async () => {
@@ -105,6 +126,28 @@ test('the editor only saves translations tied to the current English passages', 
   ])
 })
 
+test('generates and saves a local story cover with an explicit fee confirmation', async () => {
+  const draft = { ...seed.stories[1], published: false, coverUrl: undefined }
+  const initial = { ...seed, stories: [draft], imageProvider: { configured: true, model: 'MiniMax-H3-Image' } }
+  const request = vi.fn(async (url, init) => {
+    if (url === '/api/images/generate') return Response.json({ url: '/api/images/00000000-0000-4000-8000-000000000001.jpeg' })
+    return Response.json(init?.body ? { ...JSON.parse(init.body), revision: 1 } : initial)
+  })
+  vi.stubGlobal('fetch', request)
+  const confirm = vi.fn(() => true)
+  vi.stubGlobal('confirm', confirm)
+  const user = userEvent.setup()
+  render(<Admin onChange={() => {}} />)
+  await user.click(await screen.findByText('编辑'))
+  await user.click(screen.getByRole('button', { name: '生成封面' }))
+  expect(confirm).toHaveBeenCalledWith(expect.stringContaining('可能产生模型费用'))
+  expect(await screen.findByAltText('故事封面预览')).toHaveAttribute('src', '/api/images/00000000-0000-4000-8000-000000000001.jpeg')
+  await user.click(screen.getByText('保存草稿'))
+  const saved = request.mock.calls.filter(([url]) => url === '/api/admin').at(-1)
+  expect(saved).toBeTruthy()
+  expect(JSON.parse(saved?.[1]?.body as string).stories[0].coverUrl).toBe('/api/images/00000000-0000-4000-8000-000000000001.jpeg')
+})
+
 test('the settings tab edits a single grade and the generation preview uses the saved prompt', async () => {
   const book = { ...seed.books[0], id: 'fourth', gradeLevel: '四年级' }
   const initial = { ...seed, books: [...seed.books, book] }
@@ -120,7 +163,7 @@ test('the settings tab edits a single grade and the generation preview uses the 
   expect(await screen.findByText(/下限不能大于上限/)).toBeVisible()
   expect(request).toHaveBeenCalledTimes(1)
   fireEvent.change(screen.getByLabelText('最少词数'), { target: { value: '95' } })
-  fireEvent.change(screen.getByLabelText('通用提示词'), { target: { value: '用一个问题开头。' } })
+  fireEvent.change(screen.getByLabelText('英文创作提示词'), { target: { value: '用一个问题开头。' } })
   await user.click(screen.getByText('保存设置'))
   await screen.findByText('已保存')
   await user.click(screen.getByText('生成故事'))

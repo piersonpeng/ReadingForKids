@@ -1,7 +1,7 @@
 /**
  * What the child has opened, how far they got and what they finished.
  *
- * Local storage caches the same anonymous reader's server progress.
+ * Reading progress is cached locally for guests and authenticated accounts.
  */
 
 import type { Story } from '../types'
@@ -21,6 +21,14 @@ export interface Progress {
 
 /** The one key everything is stored under. */
 export const STORAGE_KEY = 'readingforkids.progress.v1'
+export const userStorageKey = (userId: string) => 'readingforkids.progress.user.' + userId
+
+export function loadUserProgress(userId: string): Progress {
+  return loadProgress(undefined, userStorageKey(userId))
+}
+export function saveUserProgress(userId: string, progress: Progress): void {
+  saveProgress(progress, undefined, userStorageKey(userId))
+}
 
 function defaultStorage(): Storage {
   return window.localStorage
@@ -62,10 +70,10 @@ function withRecord(progress: Progress, storyId: string, record: StoryProgress):
  * that will not hand over its storage at all is treated the same way: the
  * child gets an empty shelf rather than no app.
  */
-export function loadProgress(storage?: Storage): Progress {
+export function loadProgress(storage?: Storage, key = STORAGE_KEY): Progress {
   let raw: string | null
   try {
-    raw = (storage ?? defaultStorage()).getItem(STORAGE_KEY)
+    raw = (storage ?? defaultStorage()).getItem(key)
   } catch {
     return { stories: {} }
   }
@@ -101,9 +109,9 @@ export function loadProgress(storage?: Storage): Progress {
  * its storage is full or blocked, loses this session's progress and nothing
  * else: the app keeps running.
  */
-export function saveProgress(progress: Progress, storage?: Storage): void {
+export function saveProgress(progress: Progress, storage?: Storage, key = STORAGE_KEY): void {
   try {
-    ;(storage ?? defaultStorage()).setItem(STORAGE_KEY, JSON.stringify(progress))
+    ;(storage ?? defaultStorage()).setItem(key, JSON.stringify(progress))
   } catch {
     // Nothing to do: there is nowhere to write it, and the app must go on.
   }

@@ -1,5 +1,6 @@
 import { trackSchema } from './narration.ts'
 import { settingsSchema } from './storySettings.ts'
+import { generationSchema, hasWord } from './storyWorkflow.ts'
 import { z } from 'zod'
 import { fixtureStories } from './content/fixtureStories.ts'
 import manifest from '../../sample-content/manifest.json' with { type: 'json' }
@@ -28,10 +29,22 @@ const passage = z.string().trim().min(1).max(600)
 export const translationText = z.string().trim().min(1).max(800)
 export const storySchema = z.object({
   id,
+  generation: generationSchema.optional(),
   bookId: id,
   position: z.number().int().positive(),
+  wordRefs: z.array(z.object({
+    position: z.number().int().positive(),
+    word: name,
+    role: z.enum(['target', 'review']),
+  })).max(40).optional(),
   title: name,
   pages: z.array(passage).min(1).max(100),
+  coverUrl: z.string().startsWith('/api/images/').nullable().optional(),
+  illustrations: z.array(z.object({
+    page: z.number().int().nonnegative().max(99),
+    url: z.string().startsWith('/api/images/'),
+  })).max(100).optional(),
+  imageStyle: z.string().trim().max(2000).optional(),
   translations: z.array(z.object({ text: passage, zh: translationText })).max(100).optional(),
   words: z.array(definition).max(1500),
   published: z.boolean(),
@@ -47,6 +60,30 @@ export type Book = z.infer<typeof catalogSchema>['books'][number]
 export type Unit = z.infer<typeof unitSchema>
 export type Item = z.infer<typeof storySchema>
 export type Catalog = z.infer<typeof catalogSchema>
+export function publishedItems(stories: Item[]) {
+  return stories.filter((s) => s.published).map(({ generation: _private, ...story }) => story)
+}
+
+export function coversTarget(story: Item, word: string) {
+  return hasWord(story.pages, word) && (!story.wordRefs || story.wordRefs.some((ref) =>
+    ref.role === 'target' && ref.position === story.position && ref.word.toLowerCase() === word.toLowerCase()))
+}
+
+export function refreshStoryReferences(previous: Catalog, updated: Catalog) {
+  const existing = new Map(previous.stories.map((s) => [s.id, s]))
+  for (const story of updated.stories) {
+    const before = existing.get(story.id)
+    const changed = before && (before.title !== story.title || before.bookId !== story.bookId ||
+      before.position !== story.position || JSON.stringify(before.pages) !== JSON.stringify(story.pages))
+    if (changed && story.generation) {
+      story.generation.status = 'stale'
+      delete story.generation.speakers
+    }
+    if (story.wordRefs && (!before || changed)) {
+      story.wordRefs = story.wordRefs.filter((ref) => hasWord(story.pages, ref.word))
+    }
+  }
+}
 export const passageTranslations = (pages: string[], chinese: string[]) =>
   pages.flatMap((text, i) => chinese[i]?.trim() ? [{ text, zh: chinese[i].trim() }] : [])
 export const label = (book: Omit<Book, 'id' | 'units'>) =>
@@ -87,8 +124,25 @@ export function checkCatalog(data: Catalog) {
       )
   }
   for (const s of data.stories) {
-    if (!data.books.find((b) => b.id === s.bookId)?.units.some((u) => u.position === s.position))
+    const book = data.books.find((b) => b.id === s.bookId)
+    const unit = book?.units.find((u) => u.position === s.position)
+    if (!unit || !book)
       throw new Error('请先移动或删除关联的故事，再移除该单元或教材')
+    if (s.wordRefs) {
+      unique(s.wordRefs.map((ref) => ref.role + ':' + ref.position + ':' + ref.word.toLowerCase()), '故事单词引用')
+      for (const ref of s.wordRefs) {
+        const refUnit = book.units.find((u) => u.position === ref.position)
+        if (!refUnit?.words.some((word) => word.word.toLowerCase() === ref.word.toLowerCase())) {
+          throw new Error('故事关联的单词必须来自所属教材单元')
+        }
+        if (ref.role === 'target' && ref.position !== s.position) {
+          throw new Error('故事目标词必须来自故事所属单元')
+        }
+        if (ref.role === 'review' && ref.position >= s.position) {
+          throw new Error('故事复习词必须来自之前的单元')
+        }
+      }
+    }
   }
   return data
 }

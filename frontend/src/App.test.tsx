@@ -1,10 +1,22 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, expect, test } from 'vitest'
+import { beforeEach, expect, test, vi, afterEach } from 'vitest'
 import { App } from './App'
 import { realStory } from './content/realStory'
 
-beforeEach(() => localStorage.clear())
+beforeEach(() => {
+  localStorage.clear()
+  window.history.replaceState({}, '', '/')
+})
+afterEach(() => vi.restoreAllMocks())
+
+test('the Chinese welcome page introduces reading and its button opens the bookshelf', async () => {
+  window.history.replaceState({}, '', '/#home')
+  render(<App />)
+  expect(screen.getByRole('heading', { name: /每天读一点/ })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('link', { name: '开始阅读' }))
+  await waitFor(() => expect(screen.getByRole('heading', { name: '我的书架' })).toBeInTheDocument())
+})
 
 async function openTheStory() {
   await userEvent.click(screen.getByRole('button', { name: /Brush Your Teeth/ }))
@@ -22,6 +34,12 @@ test('starts on the shelf with nothing read', () => {
   render(<App />)
   expect(screen.getByRole('heading', { name: '我的书架' })).toBeInTheDocument()
   expect(screen.getByText('已读 0 本')).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: '管理中心' })).not.toBeInTheDocument()
+})
+
+test('only an administrator account sees the management center entry', () => {
+  render(<App initialUser={{ id: '11111111-1111-4111-8111-111111111111', email: 'admin@example.com', role: 'admin' }} />)
+  expect(screen.getByRole('link', { name: '管理中心' })).toBeInTheDocument()
 })
 
 test('opening a story shows the reader, and the shelf then offers to keep reading', async () => {
@@ -92,4 +110,21 @@ test('progress is still there after the app is opened again', async () => {
   unmount()
   render(<App />)
   expect(screen.getByText('读到第 2 段，共 8 段')).toBeInTheDocument()
+})
+
+test('guest reading saves locally and never uploads progress', async () => {
+  const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ stories: {} }))
+  render(<App sync />)
+  await openTheStory()
+  expect(localStorage.getItem('readingforkids.progress.v1')).toContain(realStory.id)
+  expect(fetch).not.toHaveBeenCalled()
+})
+
+test('signed-in reading uses an account-specific local cache and syncs to the server', async () => {
+  const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ stories: {} }))
+  const user = { id: '11111111-1111-4111-8111-111111111111', email: 'reader@example.com', role: 'user' as const }
+  render(<App sync initialUser={user} />)
+  await openTheStory()
+  expect(localStorage.getItem('readingforkids.progress.user.' + user.id)).toContain(realStory.id)
+  expect(fetch).toHaveBeenCalledWith('/api/progress', expect.objectContaining({ method: 'POST' }))
 })
