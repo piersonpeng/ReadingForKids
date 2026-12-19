@@ -37,13 +37,25 @@ export async function generateImage(
     }),
     signal: AbortSignal.timeout(600000),
   })
-  const result = await response.json() as {
+  const result = await response.json().catch(() => ({})) as {
     data?: { b64_json?: string; error?: { message?: string } }[]
     request_id?: string
     usage?: { generated_images?: number }
     base_resp?: { status_msg?: string }
+    error?: { message?: string; type?: string; http_code?: string }
   }
-  if (!response.ok) throw new Error(result.base_resp?.status_msg || '图片生成失败，请检查 MiniMax 配置')
+  if (!response.ok) {
+    const statusHint: Record<number, string> = {
+      400: '请求参数无效',
+      401: 'API Key 无效或未获授权',
+      402: '账户余额或额度不足',
+      403: '账号没有使用该模型的权限',
+      429: '请求频率超限，请稍后重试',
+    }
+    const detail = result.error?.message || result.base_resp?.status_msg || result.data?.find((entry) => entry.error?.message)?.error?.message
+    const summary = detail || statusHint[response.status] || '请检查 MiniMax 服务状态、密钥、账户额度和模型权限'
+    throw new Error(`MiniMax 图片生成失败（HTTP ${response.status}）：${summary}`)
+  }
   const image = result.data?.find((entry) => entry.b64_json)
   if (!image?.b64_json) throw new Error(result.data?.[0]?.error?.message || '图片生成失败，请稍后重试')
   const filename = randomUUID() + '.jpeg'

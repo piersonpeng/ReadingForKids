@@ -35,3 +35,31 @@ test('reports image configuration using the server key and supported default mod
   })
   expect(imageProviderInfo({ MINIMAX_IMAGE_MODEL: 'unknown' }).model).toBe('MiniMax-H3-Image')
 })
+
+test.each([
+  [401, { error: { type: 'authorized_error', message: 'Invalid API key', http_code: '401' } }, /HTTP 401.*Invalid API key/],
+  [402, { error: { type: 'insufficient_balance_error', message: 'Insufficient balance', http_code: '402' } }, /HTTP 402.*Insufficient balance/],
+  [403, {}, /HTTP 403.*账号没有使用该模型的权限/],
+])('surfaces MiniMax HTTP error details for status %s', async (status, body, expected) => {
+  const directory = mkdtempSync(join(tmpdir(), 'reading-images-error-'))
+  globalThis.fetch = vi.fn(async () => new Response(JSON.stringify(body), { status })) as typeof fetch
+  try {
+    await expect(generateImage({ MINIMAX_API_KEY: 'test-secret' }, directory, { prompt: 'A friendly panda' }))
+      .rejects.toThrow(expected)
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+test('surfaces per-image safety failures from a successful HTTP response', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'reading-images-safety-'))
+  globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({
+    data: [{ error: { code: '1027', message: 'output image failed content safety check' } }],
+  }), { status: 200 })) as typeof fetch
+  try {
+    await expect(generateImage({ MINIMAX_API_KEY: 'test-secret' }, directory, { prompt: 'A friendly panda' }))
+      .rejects.toThrow('output image failed content safety check')
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
